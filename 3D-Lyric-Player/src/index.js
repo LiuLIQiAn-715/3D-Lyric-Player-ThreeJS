@@ -21,8 +21,14 @@ export class ThreeLyricPlayer {
     this.music = folder(musicBaseUrl || base + 'Music/Audio/');
     this.lyrics = folder(lyricsBaseUrl || base + 'Music/Lyrics/');
     this.manifest = manifestUrl || base + 'Config/music-manifest.json';
-    const font = lyrics?.fontFile ?? defaults.fontFile;
+    const bilingual = { ...defaults.bilingual, ...(lyrics?.bilingual || {}) };
+    bilingual.primary = { ...defaults.bilingual.primary, ...(bilingual.primary || {}) };
+    bilingual.secondary = { ...defaults.bilingual.secondary, ...(bilingual.secondary || {}) };
+    this.bilingual = bilingual;
+    const font = bilingual.primary.fontFile || lyrics?.fontFile || defaults.fontFile;
     this.fontUrl = fontUrl ?? (font && fileURL(base + 'Fonts/Source/', font));
+    this.secondaryFontUrl = bilingual.secondary.fontFile
+      ? fileURL(base + 'Fonts/Source/', bilingual.secondary.fontFile) : null;
     this.backgrounds = base + 'UI/Backgrounds/';
     this.audio = new Audio();
     this.audio.preload = 'metadata';
@@ -30,7 +36,7 @@ export class ThreeLyricPlayer {
     this.overlay = new Overlay(renderer, lyrics);
     this.index = -1;
     this.songs = [];
-    this.song = parseLrc();
+    this.song = parseLrc('', { bilingual });
     this.preview = preview;
     this.events = new AbortController();
   }
@@ -47,7 +53,7 @@ export class ThreeLyricPlayer {
     this.audio.addEventListener('error', () => {
       this.ui.message('音频加载失败，请检查路径或编码');
     }, { signal });
-    const font = this.overlay.loadFont(this.fontUrl);
+    const font = this.overlay.loadFonts(this.fontUrl, this.secondaryFontUrl);
     try {
       const { songs } = await (await read(this.manifest, signal)).json();
       if (signal.aborted) return;
@@ -90,7 +96,7 @@ export class ThreeLyricPlayer {
     try {
       const text = await (await read(fileURL(this.lyrics, lyrics), signal)).text();
       if (signal.aborted) return;
-      this.song = parseLrc(text);
+      this.song = parseLrc(text, { bilingual: this.bilingual });
       this.invalidate?.();
       const { title, artist } = this.song.metadata;
       this.ui.track(title || name, artist, true);

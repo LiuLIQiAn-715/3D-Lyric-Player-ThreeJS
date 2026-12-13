@@ -88,6 +88,41 @@ try {
   await page.waitForFunction(() => lyricDemo.player.song.metadata.title === '月下回声');
   await page.click('#prev');
   await page.waitForFunction(() => lyricDemo.player.song.metadata.title === '星光小径');
+
+  const bilingual = await page.evaluate(async () => {
+    const { parseLrc } = await import('/3D-Lyric-Player/src/core/lrc.js');
+    const { overlay } = lyricDemo.player;
+    const song = parseLrc('[00:10.00]风吹过樱花盛开的街道\n[00:10.00]桜の咲く街を風が吹き抜ける\n' +
+      '[00:14.00]星光落在遥远的山谷\n[00:14.00]星明かりが遠い谷に降り注ぐ');
+    overlay.primaryColor = '#ff6b6b';
+    overlay.secondaryColor = '#6bd5ff';
+    overlay.clearLayouts();
+    overlay.update(song.entries, 14.1, false);
+    const groups = overlay.pool.map((mesh, i) => ({
+      order: mesh.order, color: mesh.color, x: mesh.position.x, y: mesh.position.y,
+      secondaryOrder: overlay.secondaryPool[i]?.order,
+      secondaryColor: overlay.secondaryPool[i]?.color,
+      secondaryX: overlay.secondaryPool[i]?.position.x,
+      secondaryY: overlay.secondaryPool[i]?.position.y,
+    }));
+    return { entries: song.entries, pool: overlay.pool.length, secondary: overlay.secondaryPool.length, groups };
+  });
+  assert.equal(bilingual.entries.length, 2);
+  assert.deepEqual(bilingual.entries.map(e => [e.primary, e.secondary, e.order]), [
+    ['风吹过樱花盛开的街道', '桜の咲く街を風が吹き抜ける', 0],
+    ['星光落在遥远的山谷', '星明かりが遠い谷に降り注ぐ', 1],
+  ]);
+  assert.equal(bilingual.pool, 2);
+  assert.equal(bilingual.secondary, 2);
+  assert.ok(bilingual.groups[0].x < bilingual.groups[1].x);
+  for (const group of bilingual.groups) {
+    assert.equal(group.color, '#ff6b6b');
+    assert.equal(group.secondaryColor, '#6bd5ff');
+    assert.equal(group.order, group.secondaryOrder);
+    assert.equal(group.x, group.secondaryX);
+    assert.ok(group.y > group.secondaryY, 'primary language sits above secondary');
+  }
+  assert.deepEqual(bilingual.groups.map(g => g.order), [0, 1]);
   await page.click('#settings');
   await page.selectOption('[name=theme]', 'light');
   await page.selectOption('[name=position]', 'bl');

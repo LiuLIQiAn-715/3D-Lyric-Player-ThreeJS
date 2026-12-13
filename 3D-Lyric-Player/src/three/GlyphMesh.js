@@ -48,25 +48,57 @@ export class GlyphMesh extends Mesh {
       map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     }));
     this.dissolve = { value: 0 };
+    this.span = { value: 1 };
+    this.mode = { value: 0 };
+    this.group = { value: 1 };
+    this.direction = { value: 0 };
     this.material.onBeforeCompile = shader => {
       shader.uniforms.lyricDissolve = this.dissolve;
-      shader.fragmentShader = 'uniform float lyricDissolve;\n' + shader.fragmentShader.replace(
-        '#include <map_fragment>', `
-        #include <map_fragment>
-        if (lyricDissolve > 0.) {
-          vec2 cell = floor(vMapUv * 320.);
-          float grain = fract(52.982 * fract(dot(cell, vec2(.06711, .00584))));
-          if (grain < lyricDissolve) discard;
+      shader.uniforms.lyricSpan = this.span;
+      shader.uniforms.lyricMode = this.mode;
+      shader.uniforms.lyricGroup = this.group;
+      shader.uniforms.lyricDirection = this.direction;
+      shader.vertexShader = 'varying float vLyricX;\nvarying float vLyricY;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', `#include <begin_vertex>
+        vLyricX = position.x;
+        vLyricY = position.y;`);
+      shader.fragmentShader = `uniform float lyricDissolve;
+        uniform float lyricSpan;
+        uniform float lyricMode;
+        uniform float lyricGroup;
+        uniform float lyricDirection;
+        varying float vLyricX;
+        varying float vLyricY;
+        float lyricHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        if (lyricDissolve > 0.0001) {
+          float u = clamp(vLyricX / max(lyricSpan, 0.001) + 0.5, 0.0, 1.0);
+          float sweep = u;
+          if (lyricDirection > 0.5 && lyricDirection < 1.5) sweep = 1.0 - u;
+          else if (lyricDirection > 1.5 && lyricDirection < 2.5) sweep = 0.5;
+          else if (lyricDirection > 2.5) sweep = clamp(abs(u - 0.5) * 2.0, 0.0, 1.0);
+          float grain = lyricHash(floor(vMapUv * 320.0));
+          vec2 groupCell = floor(vec2(vLyricX, vLyricY) / max(lyricGroup, 1.0));
+          float field = grain;
+          if (lyricMode < 0.5) field = lyricHash(groupCell) * 0.45 + grain * 0.55;
+          else if (lyricMode > 1.5) field = lyricHash(vec2(0.0, floor(vLyricY * 2.0 / max(lyricGroup, 1.0)))) * 0.45 + grain * 0.55;
+          float threshold = clamp(sweep * 0.45 + field * 0.55, 0.0, 1.0);
+          if (threshold < lyricDissolve) discard;
         }`);
     };
     this.ctx = canvas.getContext('2d');
+    this.color = '';
+    this.rows = 1;
     this.frustumCulled = false;
     this.visible = false;
     this.renderOrder = 1000;
   }
 
-  layout(text, font, color, width, height, size) {
+  layout(text, font, color, width, height, size, curve = .023) {
     const ctx = this.ctx;
+    this.color = color;
     ctx.clearRect(0, 0, side, side);
     ctx.font = em + 'px ' + font;
     ctx.textAlign = 'center';
@@ -107,6 +139,7 @@ export class GlyphMesh extends Mesh {
       const balanced = wrap(Math.min(columns, total / rows.length + .55));
       if (balanced.length === rows.length) rows = balanced;
     }
+    this.rows = rows.length;
 
     const { position, uv } = this.geometry.attributes;
     // Bend each glyph along a shallow cylindrical arc, in local em units.
@@ -114,7 +147,7 @@ export class GlyphMesh extends Mesh {
       for (let corner = 0; corner < 4; corner++) {
         const u = Number(corner === 1 || corner === 2), v = Number(corner >= 2);
         const px = x + (u - .5) * w;
-        position.setXYZ(i * 4 + corner, px, y + (v - .5) * h, -.023 * px * px);
+        position.setXYZ(i * 4 + corner, px, y + (v - .5) * h, -curve * px * px);
         uv.setXY(i * 4 + corner, (col + u * span) / 10, 1 - (row + 1 - v) / 10);
       }
     }
@@ -131,7 +164,7 @@ export class GlyphMesh extends Mesh {
         ctx.shadowOffsetY = 3;
         ctx.shadowBlur = 8;
         ctx.fillText(chars[i], x0, y0, em * 1.13);
-        ctx.shadowColor = '#ffb261';
+        ctx.shadowColor = color;
         ctx.shadowOffsetY = 0;
         ctx.shadowBlur = 13;
         ctx.fillText(chars[i], x0, y0, em * 1.13);
@@ -142,8 +175,15 @@ export class GlyphMesh extends Mesh {
     ornament(ctx);
     quad(chars.length, 0, -(rows.length - 1) * .675 - .92, 4.6, .46, 0, 9, 10);
     this.geometry.setDrawRange(0, (chars.length + 1) * 6);
+    this.span.value = width / size;
     position.needsUpdate = uv.needsUpdate = this.material.map.needsUpdate = true;
     this.scale.setScalar(size);
+  }
+
+  setDissolve(mode, group, direction) {
+    this.mode.value = mode;
+    this.group.value = group;
+    this.direction.value = direction;
   }
 
   dispose() {

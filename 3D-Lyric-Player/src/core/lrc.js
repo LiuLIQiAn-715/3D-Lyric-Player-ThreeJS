@@ -1,8 +1,49 @@
-const timeTag = /^(\d{1,8}):([0-5]\d)(?:[.:](\d{1,3}))?$/;
+import { defaults } from '../../config.js';
 
-export function parseLrc(source = '') {
+export { defaults };
+
+const timeTag = /^(\d{1,8}):([0-5]\d)(?:[.:](\d{1,3}))?$/;
+const kana = /[\u3040-\u30ff]/;
+const hangul = /[\uac00-\ud7af]/;
+const han = /[\u4e00-\u9fff]/;
+const latin = /[a-z]/i;
+const cyrillic = /[\u0400-\u04ff]/;
+const otherScript = /[\u0600-\u06ff\u0e00-\u0e7f]/;
+
+// Broad script buckets only. This is not language detection: it keeps two cues in
+// the same script (for example Chinese + Chinese) apart unless the user opts in.
+function scriptOf(text) {
+  if (kana.test(text)) return 'kana';
+  if (hangul.test(text)) return 'hangul';
+  if (cyrillic.test(text)) return 'cyrillic';
+  if (otherScript.test(text)) return 'other';
+  if (latin.test(text)) return 'latin';
+  if (han.test(text)) return 'han';
+  return 'other';
+}
+
+// Group raw cues that share a timestamp (or fall inside the optional tolerance)
+// and pair exactly two distinct texts as a bilingual line. Anything ambiguous is
+// kept as ordinary cues; the parser never guesses languages.
+function groupCues(raw, tolerance) {
+  const groups = [];
+  for (let index = 0; index < raw.length;) {
+    const first = raw[index];
+    const group = [first];
+    let next = index + 1;
+    while (next < raw.length && raw[next].time - first.time <= tolerance) {
+      group.push(raw[next]);
+      next++;
+    }
+    groups.push(group);
+    index = next;
+  }
+  return groups;
+}
+
+export function parseLrc(source = '', options = {}) {
   const metadata = { title: '', artist: '', offsetMs: 0 };
-  const entries = [];
+  const raw = [];
   for (const line of source.replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
     const info = line.trim().match(/^\[(ti|ar|offset):([^\]]*)\]$/i);
     if (info) {
@@ -22,20 +63,48 @@ export function parseLrc(source = '') {
       const time = tag[1].match(timeTag);
       if (time) times.push(Number(time[1]) * 60 + Number(time[2]) + Number('0.' + (time[3] ?? '0')));
     }
-    for (const time of times) entries.push({ time, text: tail.trim() });
+    for (const time of times) raw.push({ time, text: tail.trim() });
   }
+
+  raw.sort((a, b) => a.time - b.time);
+  // LRC positive offsets advance the lyrics.
+  for (const cue of raw) cue.time = Math.max(0, cue.time - metadata.offsetMs / 1000);
+
+  const bilingual = options.bilingual ?? defaults.bilingual ?? {};
+  const pairing = bilingual.enabled !== false && bilingual.sameTimestampPairing !== false;
+  const tolerance = Math.max(0, Number(bilingual.pairTolerance) || 0);
+  const pairSameScript = bilingual.pairSameScript === true;
+  const entries = [];
   let order = 0;
-  entries.sort((a, b) => a.time - b.time);
-  for (const entry of entries) {
-    // LRC positive offsets advance the lyrics.
-    entry.time = Math.max(0, entry.time - metadata.offsetMs / 1000);
-    if (entry.text) entry.order = order++;
+
+  for (const group of groupCues(raw, tolerance)) {
+    const texts = [];
+    for (const cue of group) {
+      if (cue.text && !texts.includes(cue.text)) texts.push(cue.text);
+    }
+    if (!texts.length) {
+      entries.push({ time: group[0].time, text: '' });
+      continue;
+    }
+    if (pairing && texts.length === 2 && (pairSameScript || scriptOf(texts[0]) !== scriptOf(texts[1]))) {
+      // One slot, one order, one fade/dissolve: primary and secondary travel together.
+      entries.push({
+        time: group[0].time,
+        text: texts[0], primary: texts[0], secondary: texts[1],
+        order: order++,
+      });
+      continue;
+    }
+    // Three or more distinct lines, or pairing disabled: preserve every line as
+    // its own cue so no text is silently dropped or merged.
+    for (const text of texts) {
+      const cue = group.find(item => item.text === text);
+      entries.push({ time: cue.time, text, order: order++ });
+    }
   }
+
   return { metadata, entries, hasLyrics: order > 0 };
 }
-
-import { defaults } from '../../config.js';
-export { defaults };
 
 const smooth = (n) => n * n * (3 - 2 * n);
 

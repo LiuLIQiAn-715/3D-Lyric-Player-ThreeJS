@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { styles } from '../styles/glass.js';
 import { appearance, settings } from './appearance.js';
+import { player as config } from '../../config.js';
 
 const time = s => Number.isFinite(s)
   ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
@@ -50,11 +51,12 @@ export class Panel {
     appearance(host, player.backgrounds, get, on, click);
 
     on(window, 'pointermove', e => {
-      if (e.pointerType !== 'mouse' || this.paused) return;
+      if (config.expandOnHover === false || e.pointerType !== 'mouse' || this.paused) return;
       const corner = host.dataset.corner;
+      const reach = Math.max(.5, Math.min(2, config.uiScale || 1));
       const dx = corner.endsWith('r') ? innerWidth - e.clientX : e.clientX;
       const dy = corner.startsWith('b') ? innerHeight - e.clientY : e.clientY;
-      if (dx < 205 && dy < 88) {
+      if (dx < 205 * reach && dy < 88 * reach) {
         clearTimeout(this.timer);
         this.timer = null;
         if (!this.locked && !get('mini').hidden) this.open(true);
@@ -66,7 +68,7 @@ export class Panel {
     on(host, 'pointerenter', e => {
       clearTimeout(this.timer);
       this.timer = null;
-      if (e.pointerType === 'mouse' && !this.locked && !get('mini').hidden) {
+      if (config.expandOnHover !== false && e.pointerType === 'mouse' && !this.locked && !get('mini').hidden) {
         this.timer = setTimeout(() => this.open(true), 180);
       }
     });
@@ -136,10 +138,13 @@ export class Panel {
   schedule() {
     clearTimeout(this.timer);
     this.timer = null;
+    const value = config.autoFold == null ? .65 : Number(config.autoFold);
+    const delay = Number.isFinite(value) ? Math.min(10, Math.max(0, value)) : .65;
+    if (!delay) return;
     this.timer = setTimeout(() => {
       this.timer = null;
       if (!this.paused && this.get('prefs').hidden && !this.host.shadowRoot.activeElement?.matches(':focus-visible')) this.open(false);
-    }, 650);
+    }, delay * 1000);
   }
 
   pauseScene(value) {

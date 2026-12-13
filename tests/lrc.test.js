@@ -31,3 +31,33 @@ test('audio time alone determines fade, parity, cap, seek and cue clearing', () 
   assert.equal(sampleLyrics(entries, 9.6)[0].leave > 0, true);
   for (const time of [NaN, 0, 20]) assert.deepEqual(sampleLyrics(entries, time), []);
 });
+
+test('same-timestamp bilingual lines become one slot, one order and one timing', () => {
+  const source = '[00:10.00]风吹过樱花盛开的街道\n[00:10.00]桜の咲く街を風が吹き抜ける\n' +
+    '[00:14.00]星光落在遥远的山谷\n[00:14.00]星明かりが遠い谷に降り注ぐ';
+  const { entries } = parseLrc(source);
+  assert.deepEqual(entries, [
+    { time: 10, text: '风吹过樱花盛开的街道', primary: '风吹过樱花盛开的街道',
+      secondary: '桜の咲く街を風が吹き抜ける', order: 0 },
+    { time: 14, text: '星光落在遥远的山谷', primary: '星光落在遥远的山谷',
+      secondary: '星明かりが遠い谷に降り注ぐ', order: 1 },
+  ]);
+  const visible = sampleLyrics(entries, 14.2);
+  assert.deepEqual(visible.map(line => line.side), ['left', 'right']);
+  assert.equal(visible[0].secondary, '桜の咲く街を風が吹き抜ける');
+});
+
+test('bilingual pairing is conservative and never guesses when ambiguous', () => {
+  assert.equal(parseLrc('[00:10]风\n[00:10]星').entries.length, 2);
+  assert.equal(parseLrc('[00:10]风\n[00:10.05]Star').entries.length, 2);
+  assert.equal(parseLrc('[00:10]风\n[00:10.05]Star', {
+    bilingual: { ...defaults.bilingual, pairTolerance: .1 },
+  }).entries[0].secondary, 'Star');
+  assert.equal(parseLrc('[00:10]中文\n[00:10]English\n[00:10]日本語').entries.length, 3);
+  assert.equal(parseLrc('[00:10]你好\n[00:10]世界', {
+    bilingual: { ...defaults.bilingual, pairSameScript: true },
+  }).entries[0].secondary, '世界');
+  assert.equal(parseLrc('[00:10]你好\n[00:10]Hello', {
+    bilingual: { ...defaults.bilingual, enabled: false },
+  }).entries.length, 2);
+});

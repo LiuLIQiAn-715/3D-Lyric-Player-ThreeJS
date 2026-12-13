@@ -13,6 +13,33 @@ async function verify(url, admin = false) {
   page.on('response', r=>{if (!r.ok() && r.url().includes('Lyric')) console.warn(r.status(),r.url());});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('#mini').waitFor();
+  await page.waitForFunction(()=>document.querySelector('canvas[data-lyric-overlay]')?.style.visibility==='visible');
+  const initial = await page.evaluate(()=>{
+    const view = document.querySelector('canvas[data-lyric-overlay]');
+    const probe = document.createElement('canvas');
+    probe.width=160;probe.height=90;
+    const ctx=probe.getContext('2d');
+    ctx.drawImage(view,0,0,160,90);
+    const data=ctx.getImageData(0,0,160,90).data;
+    let max=0;
+    for(let i=3;i<data.length;i+=4) max=Math.max(max,data[i]);
+    return {max,visibility:getComputedStyle(view).visibility};
+  });
+  assert.equal(initial.visibility,'visible');
+  assert.equal(initial.max,0,'lyric layer must start fully transparent');
+  await page.waitForTimeout(process.env.LYRIC_LONG ? 30000 : 1200);
+  const stable = await page.evaluate(()=>{
+    const view = document.querySelector('canvas[data-lyric-overlay]');
+    const probe = document.createElement('canvas');
+    probe.width=160;probe.height=90;
+    const ctx=probe.getContext('2d');
+    ctx.drawImage(view,0,0,160,90);
+    const data=ctx.getImageData(0,0,160,90).data;
+    let max=0;
+    for(let i=3;i<data.length;i+=4) max=Math.max(max,data[i]);
+    return max;
+  });
+  assert.equal(stable,0,'lyric layer must stay transparent before playback');
   await page.mouse.move(897,538);
   await page.click('#toggle');
   await page.waitForFunction(()=>document.querySelector('[data-lyric-player]').shadowRoot.querySelector('#now').textContent!=='0:00');
