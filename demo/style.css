@@ -1,0 +1,36 @@
+* {box-sizing:border-box}
+body {margin:0;background:#17152b;color:#fff5e5;font:14px system-ui,sans-serif;overflow:hidden;user-select:none}
+#stage, #stage::after {position:fixed;inset:0}
+#stage {cursor:grab;touch-action:none}
+#stage:active {cursor:grabbing}
+#stage::after {content:"";pointer-events:none;background:linear-gradient(#0c091c70,transparent 25%, transparent 70%,#0b091cb0),radial-gradient(ellipse at center,transparent 25%,#100a204d 100%)}
+canvas {display:block;width:100%;height:100%}
+header,footer,.brand,nav,button {display:flex;align-items:center}
+header,footer {position:fixed;left:clamp(22px,3vw,54px);pointer-events:none;text-shadow:0 2px 12px #040410}
+header {top:clamp(22px,4vh,44px);right:3vw;justify-content:space-between}
+.brand {gap:13px}
+.brand svg {width:50px;color:#ffda9e;fill:currentColor;filter:drop-shadow(0 0 10px #ffb46e6b)}
+h1 {font:600 24px/1.27 "Songti SC",SimSun,serif;letter-spacing:.25em;margin:0}
+h1 span {display:block;font:500 10px/1.5 system-ui;letter-spacing:.23em;color:#ffdca6;margin-top:3px}
+nav {gap:10px;pointer-events:auto}
+button {justify-content:center;height:43px;min-width:43px;gap:8px;letter-spacing:.05em;border-radius:30px;color:inherit;font:inherit;background:#1b182a60;backdrop-filter:blur(16px);border:1px solid #ffffff42;cursor:pointer;transition:.2s}
+button:hover {background:#67576b80;border-color:#ffdc9caa}
+button:active {transform:scale(.95)}
+#freeze {padding:0 17px}
+#freeze[aria-pressed=true] {color:#ffda9e}
+nav svg, footer svg {width:19px;height:19px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+footer {bottom:43px;gap:10px;letter-spacing:.1em;color:#fffbf1ce;font-size:13px}
+footer span {padding-left:14px;border-left:1px solid #ffffff70;line-height:1;margin-left:4px}
+body:has([data-lyric-player][data-corner=bl]) footer {display:none}
+@media(max-width:620px){
+  header {left:16px;right:16px;top:20px}
+  h1 {font-size:18px} h1 span {font-size:8px}
+  .brand {gap:6px}.brand svg {width:35px}
+  nav {gap:6px} button {min-width:36px;height:36px;font-size:12px}
+  #freeze {padding:0 10px;gap:4px}
+  footer {left:18px;bottom:32px;font-size:11px;gap:5px}
+  footer span,body:has([data-lyric-player][open]) footer {display:none}
+  footer {width:8.5em;overflow:hidden;white-space:nowrap}
+  footer svg {flex:none}
+}
+@media(max-width:370px){#full,footer{display:none}}

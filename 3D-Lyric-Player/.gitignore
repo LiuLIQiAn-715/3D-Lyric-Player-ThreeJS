@@ -1,0 +1,7 @@
+*.log
+.env*
+*.pem
+*.key
+UserData/**/*
+!UserData/**/
+!UserData/**/.gitkeep

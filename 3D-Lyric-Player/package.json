@@ -1,0 +1,8 @@
+{
+  "name": "universal-3d-lyric-player",
+  "version": "3.0.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.js", "./vite": "./vite-plugin.js" },
+  "peerDependencies": { "three": ">=0.170.0 <1" }
+}
