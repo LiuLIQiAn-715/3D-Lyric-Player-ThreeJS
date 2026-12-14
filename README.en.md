@@ -2,11 +2,11 @@
 
 # 3D Lyric Player for Three.js
 
-**[Download plugin ZIP](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/download/v3.0.1/3D-Lyric-Player.zip)** · [Source and demo](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/archive/refs/heads/main.zip) · [Release](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/tag/v3.0.1)
+**[Download plugin ZIP](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/download/v3.1.0/3D-Lyric-Player.zip)** · [Source and demo](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/archive/refs/heads/main.zip) · [Release](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/tag/v3.1.0)
 
 Add a glass music player and alternating 3D lyrics to a Three.js page. Lyrics fade in and dissolve in sync with the music, even when the host camera moves or the game stops drawing. No changes to the game loop, camera or existing audio player are needed.
 
-v3.0.1 fixes the startup black screen, adds same-slot bilingual lyrics, and completes transparent player text and dropdown colours.
+v3.1.0 discovers fonts and background images automatically. Edit both lyric fonts, colors and layout directly in the player.
 
 ## Install on your site
 
@@ -18,9 +18,39 @@ v3.0.1 fixes the startup black screen, adds same-slot bilingual lyrics, and comp
 
 **Just trying it out?** Extract the source ZIP and double-click Start.bat at its root. The first run needs internet access. Alternatively run `npm ci` then `npm run dev`, open the printed address and stop with Ctrl+C. The demo uses two samples when the user library is empty. The plugin ZIP contains no songs. Do not open HTML via file://.
 
+## Appearance and resource discovery
+
+Expand the player and click the settings button next to the title. The panel stays open and scrolls while editing. Click the button again to resume automatic folding. Changes preview immediately, even on a paused line.
+
+| Add files inside the plugin | Formats | Where to select them |
+| --- | --- | --- |
+| `UserData/Fonts/Source/` | TTF, OTF, WOFF, WOFF2 with browser support | **Player (播放器) → 界面字体** for the UI, **Lyrics (歌词) → 主歌词字体 / 第二语言字体** for the two languages |
+| `UserData/UI/Backgrounds/` | PNG, JPG, JPEG, WebP | **Backgrounds (背景资源) → 背景图片** or click a thumbnail |
+
+Place files directly in each folder. Chinese and Japanese names and spaces are supported. Choose each font by filename or switch it back to **系统默认** (system default). Text switches once the font loads. On failure the panel reports the problem and falls back to a system font.
+
+- In **歌词**, use the swatches or HEX fields (e.g. `#FFE8BE`) for primary (主歌词颜色) and secondary (第二语言颜色) colors. Adjust each size, bilingual spacing, alternating or fixed side, margins, vertical position and maximum width. Size is based on the shorter viewport dimension. Safe margins limit width. Preview tilt, depth, perspective and float with the sliders. Choose fade or dissolve and adjust character, line or pixel mode, direction, group size and duration.
+- In **播放器**, choose dark glass, light glass, transparent outline or minimal. Glass fill ranges from 0% (clear) to 100% (opaque). Edit text, buttons, border and accent colors, UI size, scale, corner, margins, hover expansion and fold delay. Small viewports limit scale and margins to keep controls reachable.
+- **背景资源** previews up to six images per page. Adjust image opacity, alignment and cover or contain. Click **移除背景** to remove just the optional player image. Transparent themes keep their clear base. The host page and scene stay unchanged.
+- Changes are saved automatically for this site and browser. You can also click **保存当前设置** (Save). **恢复默认设置** (Reset) clears only this plugin’s personal appearance preferences. Browser controls never write to the server’s `config.js`.
+
+### Adding, removing or replacing files
+
+Vite scans at startup and build time. During development font and image changes update `UserData/Config/music-manifest.json` and notify the player while music continues. Use **背景资源 → 刷新资源列表** to reread the index. Music and LRC changes still trigger pairing and page reload. No manual JSON or reinstall is needed. For production run the host build command (usually `npm run build`) and redeploy its output including the index and assets.
+
+**Static sites without Vite** need a generated index because browsers cannot enumerate server directories. Before first deployment and after adding, removing or replacing assets, run this from the plugin’s parent directory.
+
+```sh
+node 3D-Lyric-Player/tools/generate-music-manifest.mjs
+```
+
+Publish the new index and matching files together, keeping their paths. Remove obsolete public copies. If the site has a build step, rebuild before publishing. Refreshing the list only reads the published index.
+
+For everyday use add your own audio, lyrics, fonts and backgrounds under UserData. Developers can set shared defaults in `config.js`. Leave the core `src/`, `tools/`, entry scripts and installation files intact.
+
 ## Customize appearance (config.js)
 
-After installation, everyday changes only need **config.js** in the plugin folder. Save and refresh the page; you do **not** need to run Install again. A dev server reloads on save, while a deployed production site needs a rebuild and redeploy. config.js covers both lyrics and the player; you do not need to edit src or any other code.
+Edit **config.js** in the plugin folder to set shared defaults. Refresh in development or rebuild and redeploy in production. No reinstall is required.
 
 **Priority (low to high):** built-in presets → values written in config.js → personal settings saved in the player's Appearance panel. Personal settings live in localStorage and apply only to that site and browser. If a config.js change seems ignored, open the player → Appearance → **Reset to defaults**; the new values apply immediately. Reset only clears this plugin's appearance preferences, never music, lyrics, fonts or images.
 
@@ -47,7 +77,7 @@ textColor: '#ffffff',
 buttonColor: '#ffffff',
 ```
 
-Use `'#111111'` on light scenes. `outline` and `minimal` ignore `opacity` and the background image so no fill remains. The player's Appearance panel offers the same four themes plus opacity, accent color, font, size and scale.
+Use `'#111111'` on light scenes. Outline and minimal ignore glass `opacity` and support an optional independent image layer.
 
 ### Player text and menu colors
 
@@ -56,7 +86,8 @@ The `player` block controls UI text and menu colors; all four themes ship comple
 | Option | Purpose | Default |
 | --- | --- | --- |
 | `textColor` | Main text, titles and icons | Follows the theme |
-| `secondaryTextColor` | Artist, times and settings labels | Follows the theme |
+| `controlColor` | Standard control icons | Follows text |
+| `secondaryTextColor` | Artist, times and volume | Follows the theme |
 | `borderColor` | Panel outline | Follows the theme |
 | `buttonColor` | Play button, seek bar and waveform accent | Follows the theme |
 | `menuBackground` | Select and input background | Follows the theme; transparent themes use a small opaque swatch |
@@ -94,7 +125,7 @@ maxVisible: 2,
 
 ### Fonts, colors and size
 
-Put a .ttf font in **UserData/Fonts/Source/** and set `fontFile` to its filename, such as `'my.ttf'`; leave it empty to use the system serif font. Replacing a font needs no reinstall and no code changes. `color` is the primary lyric color and `fontSize` is a viewport fraction (default .064, about 6.4% of the shorter side). Prefer light text on dark scenes and a dark value such as `#1b1b1b` on light scenes. The secondary language has its own font, color and size; see the next section.
+Put a supported font in **UserData/Fonts/Source/** and set `fontFile` to its filename, such as `'my.ttf'`; leave it empty to use the system serif font. Replacing a font needs no reinstall and no code changes. `color` is the primary lyric color and `fontSize` is a viewport fraction (default .064, about 6.4% of the shorter side). Prefer light text on dark scenes and a dark value such as `#1b1b1b` on light scenes. The secondary language has its own font, color and size; see the next section.
 
 ```js
 fontFile: 'my.ttf',
@@ -156,7 +187,7 @@ bilingual: {
 
 `primary.fontFile` and `secondary.fontFile` load separately from **UserData/Fonts/Source/**. If either font is missing or fails to load, the player falls back to a system font and the group still renders. `gap` is the vertical distance between the two lines as a viewport fraction. `pairTolerance` defaults to 0, matching identical timestamps only; raising it can pair lines a few milliseconds apart but may also merge ordinary consecutive lyrics, so keep 0 unless needed.
 
-Change the primary lyric color with the top-level `color` or `bilingual.primary.color`, and the secondary color with `bilingual.secondary.color`. Lyric colors are not stored in localStorage, so editing config.js and refreshing is enough; no reinstall is required.
+Use `color` or `bilingual.primary.color` for the primary default and `bilingual.secondary.color` for the secondary default. Personal overrides take priority.
 
 ### Space and motion
 
@@ -192,7 +223,7 @@ dissolveDirection: 'left-to-right',
 
 ### Background image
 
-For glass themes, enter a PNG/JPG filename from **UserData/UI/Backgrounds/** in the player's Appearance panel, or set `player.backgroundImage` as the default. Only same-origin URLs are accepted; transparent themes ignore the image. Adding images needs no reinstall.
+Set `player.backgroundImage` to a filename or same-origin URL. Use `imageOpacity`, `imageFit` and `imagePosition` independently of glass opacity. Set `uiFontFile` for a UI font file or leave it empty to use `uiFont`.
 
 ### Complete example
 
@@ -256,12 +287,17 @@ export const player = Object.freeze({
   menuTextColor: null,
   textShadow: null,
   buttonColor: null,
+  controlColor: null,
   uiScale: 1,
   uiFont: 'system-ui',
+  uiFontFile: '',
   uiSize: 14,
   expandOnHover: true,
   autoFold: .65,
   backgroundImage: '',
+  imageOpacity: 1,
+  imageFit: 'cover',
+  imagePosition: 'center',
 });
 ```
 
@@ -290,14 +326,11 @@ Native HTML needs an import map resolving three to a local Three.js ES module an
 <script type="module" src="./3D-Lyric-Player/browser.js"></script>
 ```
 
-```sh
-node 3D-Lyric-Player/tools/generate-music-manifest.mjs
-```
 
 ### Missing fonts and Unicode text
 
-- Only `.ttf` files are supported. Put them in **UserData/Fonts/Source/**; filenames are case-sensitive and must match `fontFile` or `bilingual.*.fontFile` exactly.
-- A failed load logs a warning and falls back to a system serif font, so lyrics never disappear. Boxes for only some characters mean the font lacks those glyphs; use a font that covers Chinese, Japanese or other scripts (for example Noto Serif CJK / Noto Sans CJK).
+- Use TTF, OTF, WOFF or WOFF2. Filenames are case-sensitive.
+- A failed load shows a warning in settings and falls back to a system serif font, so lyrics never disappear. Boxes for only some characters mean the font lacks those glyphs; use a font that covers Chinese, Japanese or other scripts (for example Noto Serif CJK / Noto Sans CJK).
 - Keep LRC content UTF-8; otherwise Chinese and Japanese text becomes garbled.
 - Adding fonts or changing `fontFile` needs no reinstall: refresh the dev page, or rebuild and redeploy for production.
 
@@ -314,7 +347,7 @@ If a black page still appears:
 
 ## Verified scope
 
-Tested in Chrome with native HTML, Vite 8 JS and TS, custom root/publicDir/base, React 19, Vue 3, an isolated nested multi-page frontend, existing audio, EffectComposer, repeat installation and removal. Vite checks included development and production previews. 3.0.1 additionally verifies 30 seconds of transparency without playback, same-timestamp bilingual pairing, independent bilingual colours and menu colours in all four themes. Safari, physical mobile devices, XR, WebGPU and arbitrary framework combinations remain unverified.
+v3.1.0 was tested in Chrome with Vite 8 JS and TS in development and production preview, nested folders, custom root/publicDir/base, existing audio, EffectComposer, repeat installation and removal. Two local TTF fonts and one JPEG exercised discovery, separate glyphs, live colors, uninterrupted playback, save and reset. Decoding of other font and image formats, Safari, physical mobile devices, XR and WebGPU remain unverified.
 
 The default layer uses one extra transparent WebGL 2 context, caps pixel ratio at 1.5, reuses glyph meshes and suspends drawing on hidden pages. For manual lifecycle control import mount from src/auto.js, save the result of `mount(dataUrl)` and call its dispose method on teardown. The demo keeps the advanced shared-renderer ThreeLyricPlayer interface.
 
@@ -330,7 +363,7 @@ Developer checks use `npm test`, `npm run test:hosts`, `npm run test:browser` (l
 │  ├─ browser.js                          # Native HTML entry
 │  ├─ vite-plugin.js / vite-plugin.d.ts   # HTML injection, assets and types
 │  ├─ package.json / .gitignore           # Module metadata and ignore rules
-│  ├─ src/
+│  ├─ src/                               # Runtime code
 │  │  ├─ auto.js / auto.d.ts              # Transparent overlay lifecycle
 │  │  ├─ index.js                         # Audio and shared renderer API
 │  │  ├─ core/lrc.js                      # LRC parsing and sync
@@ -338,24 +371,27 @@ Developer checks use `npm test`, `npm run test:hosts`, `npm run test:browser` (l
 │  │  ├─ three/Overlay.js                 # Orthographic/perspective camera and pool
 │  │  ├─ styles/glass.js                  # Glass and transparent themes
 │  │  ├─ ui/Panel.js                      # Playback controls
+│  │  ├─ ui/settings.js                  # Appearance editor controls
+│  │  ├─ ui/resources.js                 # Font loading and image previews
 │  │  └─ ui/appearance.js / ui/icons.js   # Theme presets and icons
-│  ├─ tools/
+│  ├─ tools/                             # Installation and indexing
 │  │  ├─ install.mjs                      # Installation, backup, rollback and removal
 │  │  ├─ discover.mjs                     # Entry and config discovery
 │  │  ├─ generate-music-manifest.mjs      # Library indexing
 │  │  └─ serve-music.mjs                  # Local files and range requests
-│  └─ UserData/
+│  └─ UserData/                          # User resources and index
 │     ├─ Music/Audio/                     # Audio files
 │     ├─ Music/Lyrics/                    # Matching LRC files
-│     ├─ Fonts/Source/                    # TTF fonts
-│     ├─ UI/Backgrounds/                  # Backgrounds
-│     └─ Config/                          # Generated manifest
+│     ├─ Fonts/Source/                    # TTF, OTF, WOFF, WOFF2 fonts
+│     ├─ UI/Backgrounds/                  # PNG, JPG, JPEG, WebP images
+│     └─ Config/music-manifest.json       # Generated manifest
 ├─ Start.bat                              # Start demo
 ├─ index.html / vite.config.js            # Demo entry and build configuration
 ├─ demo/main.js / demo/style.css          # Scene and page styles
 ├─ demo/forest.jpg                        # Demo illustration
 ├─ demo/Music/{Audio,Lyrics}/             # Original samples and lyrics
 ├─ tests/{install,manifest,lrc}.test.js   # Installer, index and sync tests
+├─ tests/appearance.mjs                   # Resource and appearance fixture
 ├─ tests/browser.mjs / tests/hosts.mjs    # Browser and host integration tests
 ├─ package.json / package-lock.json       # Commands and dependency lock
 ├─ .gitignore / LICENSE                   # Ignore rules and MIT terms

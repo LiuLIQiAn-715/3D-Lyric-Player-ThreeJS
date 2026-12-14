@@ -37,7 +37,7 @@ export const defaults = Object.freeze({
   preset: 'default',
 
   // 字体文件名，放在 UserData/Fonts/Source/ 下，例如 'my.ttf'。
-  // 默认 ''（空字符串）表示使用系统衬线字体；只支持 .ttf，文件名区分大小写。
+  // 默认 ''（空字符串）表示使用系统衬线字体；支持 .ttf、.otf、.woff、.woff2，文件名区分大小写。
   // 改成自制字体后中文、日文等生僻字也能正确显示，文件越大首次加载越慢。
   fontFile: '',
 
@@ -226,6 +226,9 @@ export const player = Object.freeze({
   // 可选任意 CSS 颜色；透明线框模式设成与边框、文字一致可获得线稿效果。
   buttonColor: null,
 
+  // 普通控制按钮的图标颜色，留空跟随文字颜色。
+  controlColor: null,
+
   // 整个播放器 UI 缩放（0.8–1.3）。默认 1（100%）。
   // 调大可提升电视/大屏可读性，调小适合小窗口；修改后面板宽高一起缩放。
   uiScale: 1,
@@ -233,6 +236,9 @@ export const player = Object.freeze({
   // UI 字体：'system-ui' 系统默认（默认）| 'serif' 衬线 | 'sans-serif' 无衬线 |
   // 'monospace' 等宽，也可以直接写 CSS 字体名，例如 '"Microsoft YaHei"'。
   uiFont: 'system-ui',
+
+  // 可选的界面字体文件，放在 Fonts/Source，留空使用 uiFont。
+  uiFontFile: '',
 
   // UI 基础字号（像素，12–18）。默认 14。调大整体文字更易读，调小更紧凑。
   uiSize: 14,
@@ -245,7 +251,10 @@ export const player = Object.freeze({
   // 调大留出更多操作时间，0 表示不自动折叠（只能点箭头收起）。
   autoFold: .65,
 
-  // 面板背景图片文件名（PNG/JPG），放在 UserData/UI/Backgrounds/ 下，或同源 URL。
-  // 默认 ''（无图片）。只对玻璃主题生效；透明主题会忽略图片以保持全透明。
+  // 面板背景图片文件名（PNG/JPG/JPEG/WebP），放在 UserData/UI/Backgrounds/ 下，或同源 URL。
+  // 默认 ''（无图片）。独立图片层也可叠加在透明主题上。
   backgroundImage: '',
+  imageOpacity: 1, // 0–1，独立于玻璃底色
+  imageFit: 'cover', // cover 或 contain
+  imagePosition: 'center', // center / top / bottom / left / right
 });

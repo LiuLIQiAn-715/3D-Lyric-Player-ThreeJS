@@ -1,7 +1,7 @@
 import { serveMusic } from './tools/serve-music.mjs';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { files, generate, manifest, userData } from './tools/generate-music-manifest.mjs';
+import { isAppearanceFile, generate, manifest, userData } from './tools/generate-music-manifest.mjs';
 
 const prefix = '3D-Lyric-Player/UserData/';
 const slash = path => path.replaceAll('\\', '/');
@@ -34,10 +34,12 @@ export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
     },
     buildStart() {
       if (config.command === 'build' || !library) refresh();
-      this.addWatchFile(join(userData, 'Music'));
+      for (const dir of ['Music', 'Fonts/Source', 'UI/Backgrounds']) this.addWatchFile(join(userData, dir));
     },
     configurePreviewServer(server) {
-      const music = resolve(config.root, config.build.outDir, prefix, 'Music');
+      const data = resolve(config.root, config.build.outDir, prefix);
+      server.middlewares.use(serveMusic(config.base + prefix, () => data, true));
+      const music = join(data, 'Music');
       server.middlewares.use(serveMusic(config.base + prefix + 'Music/', () => music));
     },
     configureServer(server) {
@@ -46,18 +48,21 @@ export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
       server.middlewares.use(serveMusic(config.base + prefix, () => userData, true));
       refresh();
       server.middlewares.use(serveMusic(config.base + prefix + 'Music/', () => library.music));
+      let musicChanged = false;
       const changed = (event, path) => {
         const name = slash(relative(userData, path));
-        if (!/^Music\/(Audio|Lyrics)\/[^/]+\.(mp3|wav|ogg|lrc)$/i.test(name)) return;
+        if (!isAppearanceFile(name) && !/^Music\/(Audio|Lyrics)\/[^/]+\.(mp3|wav|ogg|lrc)$/i.test(name)) return;
+        musicChanged ||= name.startsWith('Music/');
         clearTimeout(timer);
         timer = setTimeout(() => {
           try {
             refresh();
-            server.ws.send({ type: 'full-reload' });
+            server.ws.send(musicChanged ? { type: 'full-reload' } : { type: 'custom', event: 'three-lyrics:resources' });
+            musicChanged = false;
           } catch (error) { server.config.logger.error(error.message); }
         }, 180);
       };
-      server.watcher.add(join(userData, 'Music'));
+      server.watcher.add(userData);
       server.watcher.on('all', changed);
       server.httpServer?.once('close', () => {
         clearTimeout(timer);
@@ -76,9 +81,8 @@ export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
         copy('Music/Audio/' + audio, join(library.music, 'Audio', audio));
         if (lyrics) copy('Music/Lyrics/' + lyrics, join(library.music, 'Lyrics', lyrics));
       }
-      for (const [dir, pattern] of [['Fonts/Source', /\.ttf$/i], ['UI/Backgrounds', /\.(png|jpe?g)$/i]]) {
-        for (const file of files(join(userData, dir), pattern)) copy(dir + '/' + file);
-      }
+      for (const { name } of library.fonts) copy('Fonts/Source/' + name);
+      for (const { name } of library.backgrounds) copy('UI/Backgrounds/' + name);
     },
   };
 }

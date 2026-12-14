@@ -4,7 +4,7 @@ import { sampleLyrics } from '../core/lrc.js';
 import { GlyphMesh } from './GlyphMesh.js';
 
 const { clamp, degToRad } = MathUtils;
-const fallback = '"Songti SC", "STSong", SimSun, "Noto Serif CJK SC", serif';
+export const fallback = '"Songti SC", "STSong", SimSun, "Noto Serif CJK SC", serif';
 const modes = { character: 0, pixel: 1, line: 2 };
 const directions = { 'left-to-right': 0, 'right-to-left': 1, random: 2, 'center-out': 3 };
 
@@ -17,7 +17,15 @@ export class Overlay {
     this.size = new Vector2();
     this.font = fallback;
     this.secondaryFont = fallback;
-    const cfg = this.cfg = { ...defaults, ...options };
+    this.options = { ...defaults, ...options };
+    this.pool = [];
+    this.secondaryPool = [];
+    this.configure();
+    this.resize();
+  }
+
+  configure(changes = {}) {
+    const cfg = this.cfg = { ...this.options, ...changes };
 
     const preset = Object.hasOwn(presets, cfg.preset) ? presets[cfg.preset] : presets.default;
     if (!Object.hasOwn(presets, cfg.preset)) console.warn('3D-Lyric-Player: 未知歌词预设 "' + cfg.preset + '"，使用 default');
@@ -55,40 +63,19 @@ export class Overlay {
     this.secondaryFontSize = clamp(Number(bilingual.secondary.fontSize) || .048, .02, .14);
     this.bilingualGap = clamp(Number(bilingual.gap) || 0, 0, .2);
 
-    if (cfg.perspective > 0 || cfg.depth > 0) {
-      this.fov = clamp(40 + 12 * Math.max(cfg.perspective, .35), 30, 62);
-      this.camera = new PerspectiveCamera(this.fov, 1, 1, 4000);
+    const perspective = cfg.perspective > 0 || cfg.depth > 0;
+    const fov = clamp(40 + 12 * Math.max(cfg.perspective, .35), 30, 62);
+    const switched = perspective !== !!this.camera.isPerspectiveCamera;
+    if (switched) {
+      this.camera = perspective ? new PerspectiveCamera(fov, 1, 1, 4000)
+        : new OrthographicCamera(-1, 1, 1, -1, .1, 2000);
+      this.camera.position.z = 500;
     }
-    this.pool = [];
-    this.secondaryPool = [];
-    this.resize();
-  }
-
-  async loadFonts(primaryUrl, secondaryUrl) {
-    await Promise.all([
-      this.loadFont(primaryUrl, 'primary'),
-      this.loadFont(secondaryUrl, 'secondary'),
-    ]);
-  }
-
-  async loadFont(url, slot = 'primary') {
-    if (!url) return;
-    try {
-      const face = new FontFace('Lyric' + crypto.getRandomValues(new Uint32Array(1))[0],
-        'url(' + JSON.stringify(url) + ')');
-      await face.load();
-      if (this.disposed) return;
-      document.fonts.add(face);
-      if (slot === 'secondary') {
-        this.secondaryFace = face;
-        this.secondaryFont = '"' + face.family + '", ' + fallback;
-      } else {
-        this.face = face;
-        this.font = '"' + face.family + '", ' + fallback;
-      }
-      this.clearLayouts();
+    if (switched || (perspective && this.fov !== fov)) {
+      this.fov = fov;
       this.resize();
-    } catch { console.warn('歌词字体无法加载，使用系统字体'); }
+    }
+    this.previewSource = null;
   }
 
   clearLayouts() {
@@ -152,14 +139,14 @@ export class Overlay {
         : clamp(cfg.y, safe, 1 - safe) + offset;
       const width = w * cfg.maxWidth;
       const inset = w * (cue.side === 'left' ? cfg.leftMargin : cfg.rightMargin);
-      const style = this.primaryColor + '|' + this.font + '|' + cfg.arc;
+      const style = this.primaryColor + '|' + this.font + '|' + cfg.arc + '|' + primarySize + '|' + width + '|' + boxH;
       if (mesh.cue !== entries || mesh.order !== cue.order || mesh.style !== style) {
         mesh.layout(cue.text, this.font, this.primaryColor, width, h * boxH, primarySize, cfg.arc);
         mesh.cue = entries;
         mesh.order = cue.order;
         mesh.style = style;
-        mesh.setDissolve(cfg.dissolveMode, cfg.dissolveGroupSize, cfg.dissolveDirection);
       }
+      mesh.setDissolve(cfg.dissolveMode, cfg.dissolveGroupSize, cfg.dissolveDirection);
 
       const x = inset + width / 2;
       const float = Math.sin(time * 1.25 + id) * cfg.float + cue.leave * .012;
@@ -180,15 +167,15 @@ export class Overlay {
           secondary = this.secondaryPool[sid] = new GlyphMesh();
           this.scene.add(secondary);
         }
-        const sstyle = this.secondaryColor + '|' + this.secondaryFont + '|' + cfg.arc;
+        const sstyle = this.secondaryColor + '|' + this.secondaryFont + '|' + cfg.arc + '|' + secondarySize + '|' + width + '|' + boxH;
         if (secondary.cue !== entries || secondary.order !== cue.order || secondary.style !== sstyle) {
           secondary.layout(cue.secondary, this.secondaryFont, this.secondaryColor,
             width, h * boxH, secondarySize, cfg.arc);
           secondary.cue = entries;
           secondary.order = cue.order;
           secondary.style = sstyle;
-          secondary.setDissolve(cfg.dissolveMode, cfg.dissolveGroupSize, cfg.dissolveDirection);
         }
+        secondary.setDissolve(cfg.dissolveMode, cfg.dissolveGroupSize, cfg.dissolveDirection);
         secondary.rotation.set(rx, ry, rz);
         secondary.dissolve.value = mesh.dissolve.value;
         secondary.material.opacity = opacity;
@@ -221,9 +208,6 @@ export class Overlay {
   }
 
   dispose() {
-    this.disposed = true;
-    if (this.face) document.fonts.delete(this.face);
-    if (this.secondaryFace) document.fonts.delete(this.secondaryFace);
     this.pool.forEach(mesh => mesh.dispose());
     this.secondaryPool.forEach(mesh => mesh.dispose());
     this.scene.clear();

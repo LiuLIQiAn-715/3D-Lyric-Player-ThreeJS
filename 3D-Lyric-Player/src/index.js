@@ -25,10 +25,8 @@ export class ThreeLyricPlayer {
     bilingual.primary = { ...defaults.bilingual.primary, ...(bilingual.primary || {}) };
     bilingual.secondary = { ...defaults.bilingual.secondary, ...(bilingual.secondary || {}) };
     this.bilingual = bilingual;
-    const font = bilingual.primary.fontFile || lyrics?.fontFile || defaults.fontFile;
-    this.fontUrl = fontUrl ?? (font && fileURL(base + 'Fonts/Source/', font));
-    this.secondaryFontUrl = bilingual.secondary.fontFile
-      ? fileURL(base + 'Fonts/Source/', bilingual.secondary.fontFile) : null;
+    this.fontUrl = fontUrl;
+    this.fonts = base + 'Fonts/Source/';
     this.backgrounds = base + 'UI/Backgrounds/';
     this.audio = new Audio();
     this.audio.preload = 'metadata';
@@ -53,10 +51,12 @@ export class ThreeLyricPlayer {
     this.audio.addEventListener('error', () => {
       this.ui.message('音频加载失败，请检查路径或编码');
     }, { signal });
-    const font = this.overlay.loadFonts(this.fontUrl, this.secondaryFontUrl);
+    let resources;
     try {
-      const { songs } = await (await read(this.manifest, signal)).json();
+      const manifest = await this.readManifest();
+      const { songs } = manifest;
       if (signal.aborted) return;
+      resources = this.ui.editor.resources(manifest);
       this.songs = songs.filter(s => typeof s.audio === 'string' && /\.(mp3|ogg|wav)$/i.test(s.audio));
       if (this.songs.length) await this.select(0);
       else this.ui.message('曲库为空，请添加音乐并扫描');
@@ -66,7 +66,11 @@ export class ThreeLyricPlayer {
         console.warn('ThreeLyricPlayer', error);
       }
     }
-    await font;
+    if (!signal.aborted) await (resources ?? this.ui.editor.resources({}));
+  }
+
+  async readManifest() {
+    return (await read(this.manifest, this.events.signal)).json();
   }
 
   async select(index, play = false) {

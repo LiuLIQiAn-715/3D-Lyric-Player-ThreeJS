@@ -50,3 +50,23 @@ test('Vite media serving preserves #, spaces, Unicode and byte ranges', async t 
   assert.equal(await response.text(), '2345');
   assert.equal((await fetch(url, { headers: { Range: 'bytes=10-' } })).status, 416);
 });
+
+test('appearance assets share the music manifest and change version on replacement', t => {
+  const root = mkdtempSync(join(tmpdir(), 'lyrics-'));
+  t.after(() => rmSync(root, { recursive:true, force:true }));
+  const fonts = join(root,'Fonts/Source'), pictures = join(root,'UI/Backgrounds');
+  for (const dir of [fonts,pictures]) mkdirSync(dir, {recursive:true});
+  for (const ext of ['TTF','otf','woff','WOFF2','txt']) writeFileSync(join(fonts,'明 朝.' + ext),'a');
+  for (const ext of ['PNG','JPG','jpeg','webp','gif']) writeFileSync(join(pictures,'かな #.' + ext),'b');
+  const before = generate(root);
+  assert.equal(before.fonts.length,4);
+  assert.equal(before.backgrounds.length,4);
+  const file = before.backgrounds[0];
+  writeFileSync(join(pictures,file.name),'replacement');
+  rmSync(join(fonts,before.fonts[0].name));
+  generate(root);
+  const after = JSON.parse(readFileSync(join(root,manifest)));
+  assert.equal(after.fonts.length,3);
+  assert.notEqual(after.backgrounds[0].version,file.version);
+  assert.equal(after.backgrounds[0].name,file.name);
+});

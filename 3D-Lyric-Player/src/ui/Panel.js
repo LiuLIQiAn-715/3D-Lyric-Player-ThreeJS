@@ -1,7 +1,6 @@
 import { icon } from './icons.js';
 import { styles } from '../styles/glass.js';
 import { appearance, settings } from './appearance.js';
-import { player as config } from '../../config.js';
 
 const time = s => Number.isFinite(s)
   ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
@@ -48,12 +47,13 @@ export class Panel {
     const on = (node, type, fn) => node.addEventListener(type, fn, { signal });
     const click = (id, fn) => on(get(id), 'click', fn);
     this.track('音乐播放器', '', false);
-    appearance(host, player.backgrounds, get, on, click);
+    this.editor = appearance(host, player, get, on, click);
+    const config = this.editor.values;
 
     on(window, 'pointermove', e => {
       if (config.expandOnHover === false || e.pointerType !== 'mouse' || this.paused) return;
       const corner = host.dataset.corner;
-      const reach = Math.max(.5, Math.min(2, config.uiScale || 1));
+      const reach = Math.max(.5, Math.min(2, config.scale / 100));
       const dx = corner.endsWith('r') ? innerWidth - e.clientX : e.clientX;
       const dy = corner.startsWith('b') ? innerHeight - e.clientY : e.clientY;
       if (dx < 205 * reach && dy < 88 * reach) {
@@ -88,6 +88,13 @@ export class Panel {
     click('fold', () => { this.locked = true; this.open(false); });
     click('settings', () => {
       get('prefs').hidden = !get('prefs').hidden;
+      if (get('prefs').hidden) {
+        if (!host.matches(':hover')) this.schedule();
+      } else {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.editor.refresh();
+      }
       get('settings').setAttribute('aria-expanded', String(!get('prefs').hidden));
     });
     click('toggle', () => player.toggle());
@@ -138,7 +145,8 @@ export class Panel {
   schedule() {
     clearTimeout(this.timer);
     this.timer = null;
-    const value = config.autoFold == null ? .65 : Number(config.autoFold);
+    if (!this.get('prefs').hidden) return;
+    const value = Number(this.editor.values.autoFold);
     const delay = Number.isFinite(value) ? Math.min(10, Math.max(0, value)) : .65;
     if (!delay) return;
     this.timer = setTimeout(() => {
@@ -178,6 +186,7 @@ export class Panel {
   dispose() {
     clearTimeout(this.timer);
     this.timer = null;
+    this.editor.dispose();
     this.host.remove();
   }
 }

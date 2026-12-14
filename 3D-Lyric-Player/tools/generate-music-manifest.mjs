@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,25 @@ export function files(dir, pattern) {
   return readdirSync(dir, { withFileTypes: true })
     .filter(f => f.isFile() && !f.name.startsWith('.') && pattern.test(f.name))
     .map(f => f.name).sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }));
+}
+
+export const formats = {
+  'Fonts/Source': /\.(ttf|otf|woff2?)$/i,
+  'UI/Backgrounds': /\.(png|jpe?g|webp)$/i,
+};
+
+export function isAppearanceFile(path) {
+  const dir = path.slice(0, path.lastIndexOf('/'));
+  const name = path.slice(dir.length + 1);
+  return Object.hasOwn(formats, dir) && /^[^./\\:\0][^/\\:\0]*$/.test(name) && formats[dir].test(name);
+}
+
+function resources(data, folder) {
+  const dir = join(data, folder);
+  return files(dir, formats[folder]).map(name => {
+    const info = statSync(join(dir, name), { bigint: true });
+    return { name, version: info.mtimeNs + '-' + info.ctimeNs + '-' + info.size };
+  });
 }
 
 const stem = file => parse(file).name.normalize('NFC').toLowerCase();
@@ -37,12 +56,15 @@ export function generate(data = userData, fallbackMusic) {
     songs = scanMusic(music);
   }
   const path = join(data, manifest);
-  const json = JSON.stringify({ songs }, null, 2) + '\n';
+  const fonts = resources(data, 'Fonts/Source');
+  const backgrounds = resources(data, 'UI/Backgrounds');
+  const json = JSON.stringify({ songs, fonts, backgrounds }, null, 2) + '\n';
   mkdirSync(join(data, 'Config'), { recursive: true });
   if (!existsSync(path) || readFileSync(path, 'utf8') !== json) writeFileSync(path, json);
-  return { songs, music };
+  return { songs, music, fonts, backgrounds };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log('已写入 ' + generate().songs.length + ' 首歌曲 → ' + join(userData, manifest));
+  const { songs, fonts, backgrounds } = generate();
+  console.log(songs.length + ' 首歌曲，' + fonts.length + ' 个字体，' + backgrounds.length + ' 张背景图 → ' + join(userData, manifest));
 }

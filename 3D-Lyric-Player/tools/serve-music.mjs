@@ -1,10 +1,11 @@
+import { isAppearanceFile, manifest } from './generate-music-manifest.mjs';
 import { createReadStream, lstatSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { pipeline } from 'node:stream';
 
-const types = { '.json':'application/json','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.lrc': 'text/plain; charset=utf-8' };
+const types = { '.json':'application/json','.ttf':'font/ttf','.otf':'font/otf','.woff':'font/woff','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.lrc': 'text/plain; charset=utf-8' };
 
-// Serve only single filenames in the two music directories. Decode exactly
+// Serve only single filenames in the supported resource directories. Decode exactly
 // once, so a literal "#" in the title is not consumed as a URL fragment.
 export function serveMusic(prefix, directory, assets = false) {
   return (req, res, next) => {
@@ -13,7 +14,7 @@ export function serveMusic(prefix, directory, assets = false) {
     let name;
     try { name = decodeURIComponent(path); } catch { return next(); }
     if (assets) {
-      if (!/^(Config\/music-manifest\.json|Fonts\/Source\/[^./\\:\0][^/\\:\0]*\.ttf|UI\/Backgrounds\/[^./\\:\0][^/\\:\0]*\.jpe?g|UI\/Backgrounds\/[^./\\:\0][^/\\:\0]*\.png)$/i.test(name)) return next();
+      if (name !== manifest && !isAppearanceFile(name)) return next();
     } else if (!/^(Audio\/[^./\\:\0][^/\\:\0]*\.(mp3|wav|ogg)|Lyrics\/[^./\\:\0][^/\\:\0]*\.lrc)$/i.test(name)) return next();
     const file = join(directory(), name);
     const info = lstatSync(file, { throwIfNoEntry: false });

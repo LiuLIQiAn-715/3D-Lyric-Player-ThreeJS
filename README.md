@@ -2,11 +2,11 @@
 
 # 3D Lyric Player for Three.js
 
-**[下载插件 ZIP](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/download/v3.0.1/3D-Lyric-Player.zip)** · [源码和演示](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/archive/refs/heads/main.zip) · [Release](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/tag/v3.0.1)
+**[下载插件 ZIP](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/download/v3.1.0/3D-Lyric-Player.zip)** · [源码和演示](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/archive/refs/heads/main.zip) · [Release](https://github.com/LiuLIQiAn-715/3D-Lyric-Player-ThreeJS/releases/tag/v3.1.0)
 
 为 Three.js 网页添加独立音乐播放器。歌词随音乐在左右两侧交替出现、淡入和消散。转动镜头或暂停游戏时仍可播放，无需改动游戏循环、相机或原播放器。
 
-v3.0.1 修复开局黑屏，新增中日双语歌词同槽显示，并完善透明播放器文字和下拉菜单配色。
+v3.1.0 支持自动识别字体和背景图片，可在播放器里分别调整主歌词与第二语言的字体、颜色和布局。
 
 ## 安装到自己的网页
 
@@ -18,9 +18,39 @@ v3.0.1 修复开局黑屏，新增中日双语歌词同槽显示，并完善透�
 
 **只想看演示？** 下载源码和演示 ZIP，解压后双击根目录 Start.bat。首次需联网安装依赖。也可在根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的网址，Ctrl+C 停止。演示在个人曲库为空时播放两首内置样曲，插件 ZIP 不含音乐。不能直接双击 HTML。
 
+## 外观设置与资源识别
+
+展开播放器，点击标题旁的设置按钮。设置打开时面板保持展开，内容可以滚动。再点设置按钮即可恢复自动折叠。修改会即时预览，暂停时也能调整当前歌词。
+
+| 在插件目录内添加文件 | 支持的格式 | 在哪里选择 |
+| --- | --- | --- |
+| `UserData/Fonts/Source/` | TTF、OTF、WOFF、WOFF2，需浏览器支持 | **播放器 → 界面字体**，**歌词 → 主歌词字体 / 第二语言字体** |
+| `UserData/UI/Backgrounds/` | PNG、JPG、JPEG、WebP | **背景资源 → 背景图片** 或点击缩略图 |
+
+直接放在对应目录下，支持中文、日文和空格。三处字体均按文件名选择，可分别切回**系统默认**。字体加载成功后才替换文字，失败时面板会提示并使用系统字体。
+
+- **歌词**里用“主歌词颜色”和“第二语言颜色”各自的色块或 HEX 输入框（如 `#FFE8BE`）改色。可分别调字号，再调双语间距、左右交替或固定一侧、左右边距、纵向位置和最大宽度。字号按视口短边估算，宽度受安全边距限制。拖动倾斜、纵深、透视和浮动滑块预览空间效果。消失效果可选淡出或消散，消散支持字符、行、像素模式，可调方向、分组和时长。
+- **播放器**里选择深色玻璃、浅色玻璃、透明线框或极简透明。玻璃底色 0% 为透明，100% 为不透明。可修改文字、按钮、边框和强调色，调整字号、缩放、角落和边距，设置悬停展开和自动折叠秒数。小屏会限制缩放与边距，避免控件越界。
+- **背景资源**每页最多预览 6 张图，可调图片不透明度、位置、铺满（cover）或完整显示（contain）。点击“移除背景”只关闭播放器图片层。透明主题仍无底色，宿主网页和场景不变。
+- 调整会自动保存到本站浏览器，也可点击**保存当前设置**。**恢复默认设置**只清除本插件的个人外观偏好。操作不会改写服务器的 `config.js`。
+
+### 新增、删除或替换资源
+
+Vite 启动和构建时扫描资源。开发时字体和背景变化会更新 `UserData/Config/music-manifest.json` 并通知播放器，音乐继续播放。可点**背景资源 → 刷新资源列表**重新读取索引。歌曲和歌词仍按原流程配对并刷新页面。无需手填 JSON 或重新 Install。生产环境运行宿主的构建命令（通常为 `npm run build`），重新发布构建输出，含索引和对应资源。
+
+**非 Vite 静态部署**时，浏览器不能直接枚举服务器目录。首次部署和每次增删、替换资源后，从插件上一级目录运行以下命令。
+
+```sh
+node 3D-Lyric-Player/tools/generate-music-manifest.mjs
+```
+
+将新索引和对应资源按原目录同步到站点，删除已移除的公开副本。如果站点有构建步骤，先重新构建再发布。刷新列表只能读取已发布的索引。
+
+日常只需在 UserData 的音频、歌词、字体和背景目录添加自己的文件。开发者可用 `config.js` 统一设置默认值。请保留 `src/`、`tools/`、入口脚本和安装文件的原样。
+
 ## 调整外观（config.js）
 
-安装完成后，日常调整只需要编辑插件根目录的 **config.js**。保存后刷新网页即可生效，**不需要重新运行 Install**：开发环境刷新浏览器，已部署的生产网页需要重新构建并部署。config.js 同时管理歌词和播放器，普通使用不需要修改 src 或其他代码。
+编辑插件根目录 **config.js** 可以设置统一的默认外观。开发环境保存后刷新，生产环境重新构建并部署，无需重新 Install。
 
 **优先级（从低到高）**：内置预设 → config.js 写出的值 → 播放器“外观设置”里保存的个人设置。个人设置保存在浏览器 localStorage，只对当前站点和浏览器生效。改了 config.js 却没有变化时，打开播放器 → 外观设置 → **恢复默认设置**，清除个人设置后新配置立即生效。该按钮只清除本插件的外观偏好，不会删除音乐、歌词、字体或图片。
 
@@ -47,7 +77,7 @@ textColor: '#ffffff',
 buttonColor: '#ffffff',
 ```
 
-浅色场景改用 `'#111111'`。`outline` 和 `minimal` 会忽略 `opacity` 和背景图片，确保没有残留底色。播放器“外观设置”里也能切换同样四种主题，并调整不透明度、强调色、字体、字号和缩放。
+浅色场景可用 `'#111111'`。透明线框和极简透明忽略玻璃底色的 `opacity`，仍可单独叠加图片。
 
 ### 播放器文字与下拉菜单颜色
 
@@ -56,7 +86,8 @@ buttonColor: '#ffffff',
 | 参数 | 作用 | 默认 |
 | --- | --- | --- |
 | `textColor` | 主文字、标题、图标颜色 | 跟随主题 |
-| `secondaryTextColor` | 歌手名、时间、设置标签等次级文字 | 跟随主题 |
+| `controlColor` | 普通按钮图标 | 跟随文字 |
+| `secondaryTextColor` | 歌手名、时间和音量 | 跟随主题 |
 | `borderColor` | 边框颜色 | 跟随主题 |
 | `buttonColor` | 播放键、进度条、波形强调色 | 跟随主题 |
 | `menuBackground` | 下拉菜单、输入框背景 | 跟随主题；透明主题使用小面积不透明色块 |
@@ -94,7 +125,7 @@ maxVisible: 2,
 
 ### 字体、颜色和字号
 
-字体文件（.ttf）放入 **UserData/Fonts/Source/**，把 `fontFile` 写成文件名，例如 `'my.ttf'`；留空使用系统衬线字体。只替换字体文件不需要重新安装，也不需要改代码。`color` 是主语言歌词颜色，`fontSize` 是字号比例（默认 .064，约为视口短边的 6.4%）。深色场景建议浅色文字，浅色场景建议 `#1b1b1b` 一类深色。第二语言使用独立的字体、颜色和字号，见下一节。
+字体文件放入 **UserData/Fonts/Source/**，把 `fontFile` 写成文件名，例如 `'my.ttf'`；留空使用系统衬线字体。只替换字体文件不需要重新安装，也不需要改代码。`color` 是主语言歌词颜色，`fontSize` 是字号比例（默认 .064，约为视口短边的 6.4%）。深色场景建议浅色文字，浅色场景建议 `#1b1b1b` 一类深色。第二语言使用独立的字体、颜色和字号，见下一节。
 
 ```js
 fontFile: 'my.ttf',
@@ -156,7 +187,7 @@ bilingual: {
 
 `primary.fontFile` / `secondary.fontFile` 分别从 **UserData/Fonts/Source/** 加载；任一字体缺失或加载失败时自动回退到系统字体，不会导致整组歌词消失。`gap` 是两行之间的垂直间距（视口高度比例），`pairTolerance` 默认 0，只配对完全相同的时间戳；把它调大可以合并相差几十毫秒的双语行，但也可能误合并连续歌词，建议保持 0。
 
-修改主语言颜色用顶层 `color`，或 `bilingual.primary.color`；第二语言颜色用 `bilingual.secondary.color`。歌词颜色不写入 localStorage，修改 config.js 后刷新即可生效，不需要重新安装。
+主语言默认颜色使用 `color` 或 `bilingual.primary.color`，第二语言使用 `bilingual.secondary.color`。个人设置优先。
 
 ### 空间透视与歌词运动
 
@@ -192,7 +223,7 @@ dissolveDirection: 'left-to-right',
 
 ### 背景图片
 
-玻璃主题可以在播放器“外观设置”里输入 **UserData/UI/Backgrounds/** 下的 PNG/JPG 文件名，或用 `player.backgroundImage` 指定默认图片。只接受同源地址；透明主题会忽略背景图。添加图片不需要重新安装。
+用 `player.backgroundImage` 设置默认文件名或同源 URL。图片不透明度 `imageOpacity`、填充方式 `imageFit`、位置 `imagePosition` 独立于玻璃底色。界面字体文件用 `uiFontFile` 指定，留空使用 `uiFont`。
 
 ### 完整配置示例
 
@@ -256,12 +287,17 @@ export const player = Object.freeze({
   menuTextColor: null,
   textShadow: null,
   buttonColor: null,
+  controlColor: null,
   uiScale: 1,
   uiFont: 'system-ui',
+  uiFontFile: '',
   uiSize: 14,
   expandOnHover: true,
   autoFold: .65,
   backgroundImage: '',
+  imageOpacity: 1,
+  imageFit: 'cover',
+  imagePosition: 'center',
 });
 ```
 
@@ -284,20 +320,17 @@ import { lyricAssets } from './3D-Lyric-Player/vite-plugin.js';
 // plugins: [ ..., lyricAssets({ pages: ['index.html'] }) ]
 ```
 
-原生 HTML 需已有将 three 映射到本地 Three.js ES 模块的 import map，使用 HTTP 服务。自动安装会添加模块标签；手动时在 body 末尾添加以下标签。每次换歌后运行索引命令。
+原生 HTML 需已有将 three 映射到本地 Three.js ES 模块的 import map，并使用 HTTP 服务。自动安装会添加模块标签，手动安装时在 body 末尾添加以下标签。资源变化后按上文重新生成索引。
 
 ```html
 <script type="module" src="./3D-Lyric-Player/browser.js"></script>
 ```
 
-```sh
-node 3D-Lyric-Player/tools/generate-music-manifest.mjs
-```
 
 ### 字体缺失和 Unicode 显示异常
 
-- 字体只支持 `.ttf`，放在 **UserData/Fonts/Source/**，文件名区分大小写，要和 `fontFile` / `bilingual.*.fontFile` 完全一致。
-- 字体加载失败时控制台会提示，插件自动改用系统衬线字体，歌词不会消失；如果只有部分字显示成方框，说明字体缺少这些字形，换用覆盖中文、日文等字符的字体（例如 Noto Serif CJK / Noto Sans CJK）。
+- 支持 TTF、OTF、WOFF、WOFF2。文件名区分大小写。
+- 字体加载失败时设置面板会提示，插件自动改用系统衬线字体，歌词不会消失；如果只有部分字显示成方框，说明字体缺少这些字形，换用覆盖中文、日文等字符的字体（例如 Noto Serif CJK / Noto Sans CJK）。
 - LRC 和字体文件名建议使用 UTF-8；LRC 内容本身必须是 UTF-8，否则中日文会乱码。
 - 添加字体、修改 `fontFile` 不需要重新 Install；开发环境刷新网页，生产环境重新构建部署。
 
@@ -314,7 +347,7 @@ node 3D-Lyric-Player/tools/generate-music-manifest.mjs
 
 ## 验证范围
 
-Chrome 下验证了原生 HTML、Vite 8 的 JS 和 TS、自定义 root/publicDir/base、React 19、Vue 3、嵌套多入口前端隔离副本、已有播放器、EffectComposer、重复安装和卸载。Vite 项目覆盖开发和生产预览。3.0.1 额外验证了 30 秒无播放保持透明、双语同时间戳配对、双语独立颜色渲染和四种主题的菜单配色。未实测 Safari、手机真机、XR、WebGPU 或全部框架组合。
+v3.1.0 在 Chrome 下验证了 Vite 8 JS 和 TS 的开发与生产预览、嵌套目录、自定义 root/publicDir/base、已有播放器、EffectComposer、重复安装和卸载。使用两款本地 TTF 和一张 JPG 验证了资源刷新、独立字形、实时改色、播放连续性、保存和恢复。未实测其他字体和图片格式的解码、Safari、手机真机、XR 或 WebGPU。
 
 默认额外使用一个透明 WebGL 2 上下文，像素比上限 1.5，复用字形网格，页面隐藏时暂停绘制。需要自行管理生命周期时从 src/auto.js 导入 mount，使用 `mount(dataUrl)?.dispose()` 返回对象的释放方法（保存实例后在卸载时调用）。独立演示保留共享渲染器的 ThreeLyricPlayer 高级接口。
 
@@ -330,7 +363,7 @@ Chrome 下验证了原生 HTML、Vite 8 的 JS 和 TS、自定义 root/publicDir
 │  ├─ browser.js                          # 原生 HTML 入口
 │  ├─ vite-plugin.js / vite-plugin.d.ts   # 入口注入、资源处理和类型
 │  ├─ package.json / .gitignore           # 模块定义和隐私排除
-│  ├─ src/
+│  ├─ src/                               # 运行时代码
 │  │  ├─ auto.js / auto.d.ts              # 透明画布和生命周期
 │  │  ├─ index.js                         # 音频与共享渲染器接口
 │  │  ├─ core/lrc.js                      # 歌词解析、同步
@@ -338,24 +371,27 @@ Chrome 下验证了原生 HTML、Vite 8 的 JS 和 TS、自定义 root/publicDir
 │  │  ├─ three/Overlay.js                 # 正交/透视相机和网格池
 │  │  ├─ styles/glass.js                  # 玻璃与透明主题样式
 │  │  ├─ ui/Panel.js                      # 播放器控件
+│  │  ├─ ui/settings.js                  # 外观编辑器控件
+│  │  ├─ ui/resources.js                 # 字体、图片加载与预览
 │  │  └─ ui/appearance.js / ui/icons.js   # 主题预设和图标
-│  ├─ tools/
+│  ├─ tools/                             # 安装与索引工具
 │  │  ├─ install.mjs                      # 安装、备份、回滚与卸载
 │  │  ├─ discover.mjs                     # 查找入口和配置
 │  │  ├─ generate-music-manifest.mjs      # 扫描配对
 │  │  └─ serve-music.mjs                  # 本地资源和音频分段读取
-│  └─ UserData/
+│  └─ UserData/                          # 用户资源与索引
 │     ├─ Music/Audio/                     # 歌曲
 │     ├─ Music/Lyrics/                    # 同名 LRC
-│     ├─ Fonts/Source/                    # TTF 字体
-│     ├─ UI/Backgrounds/                  # 背景图
-│     └─ Config/                          # 自动生成的索引
+│     ├─ Fonts/Source/                    # TTF、OTF、WOFF、WOFF2 字体
+│     ├─ UI/Backgrounds/                  # PNG、JPG、JPEG、WebP 背景图
+│     └─ Config/music-manifest.json       # 自动生成的索引
 ├─ Start.bat                              # 启动演示
 ├─ index.html / vite.config.js            # 演示入口与构建配置
 ├─ demo/main.js / demo/style.css          # 场景和页面样式
 ├─ demo/forest.jpg                        # 演示插画
 ├─ demo/Music/{Audio,Lyrics}/             # 原创样曲和歌词
 ├─ tests/{install,manifest,lrc}.test.js   # 安装、索引、同步测试
+├─ tests/appearance.mjs                   # 临时项目的资源与外观测试
 ├─ tests/browser.mjs / tests/hosts.mjs    # 浏览器和宿主集成测试
 ├─ package.json / package-lock.json       # 命令和依赖版本
 ├─ .gitignore / LICENSE                   # 排除规则和 MIT 许可
