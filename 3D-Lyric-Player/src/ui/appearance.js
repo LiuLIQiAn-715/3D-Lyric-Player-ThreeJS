@@ -1,4 +1,4 @@
-import { player as config } from '../../config.js';
+import { player as config } from '../core/config.js';
 import { resourcePicker } from './resources.js';
 export { settings } from './settings.js';
 
@@ -75,8 +75,8 @@ function defaults(player) {
     size: config.uiSize, scale: Math.round(config.uiScale * 100),
     gapX: config.gapX, gapY: config.gapY, autoFold: config.autoFold,
     expandOnHover: config.expandOnHover, font: config.uiFontFile || config.uiFont,
-    image: config.backgroundImage, imageOpacity: config.imageOpacity ?? 1,
-    imageFit: config.imageFit || 'cover', imagePosition: config.imagePosition || 'center',
+    image: config.backgroundImage || '@auto', imageBlur: config.imageBlur, imageOpacity: config.imageOpacity,
+    imageFit: config.imageFit, imagePosition: config.imagePosition,
     primaryFont: player.fontUrl != null ? (player.fontUrl ? '@custom' : '') : c.bilingual.primary.fontFile || c.fontFile,
     secondaryFont: c.bilingual.secondary.fontFile,
     primaryColor: o.primaryColor, secondaryColor: o.secondaryColor,
@@ -103,7 +103,7 @@ function paint(host, v) {
     'text-shadow': config.textShadow ?? p.textShadow, accent: v.accent, 'on-accent': readable(v.accent),
     tint: p.tint, 'seek-track': p.track, blur: p.blur, shadow: p.shadow, bw: p.width,
     sheen: p.sheen, scale: v.scale / 100, size: v.size + 'px', gapx: v.gapX + 'px', gapy: v.gapY + 'px',
-    'image-opacity': v.imageOpacity, 'image-fit': v.imageFit, 'image-position': v.imagePosition,
+    'image-blur': v.imageBlur + 'px', 'image-opacity': v.imageOpacity, 'image-fit': v.imageFit, 'image-position': v.imagePosition,
   };
   for (const [key, value] of Object.entries(vars)) host.style.setProperty('--' + key, value);
 }
@@ -126,7 +126,8 @@ export function appearance(host, player, get, on, click) {
   const fields = Object.fromEntries([...prefs.querySelectorAll('[name]')].map(f => [f.name, f]));
   const base = defaults(player);
   const values = {};
-  const picker = resourcePicker(player, values, fields, get, click, change);
+  const picker = resourcePicker(player, values, fields, get, click, change, base, name => Object.hasOwn(edits, name));
+  const automatic = ['primaryFont','secondaryFont','image'];
   const hex = /^#(?:[\da-f]{6}|[\da-f]{8})$/i;
   const swatch = document.createElement('canvas').getContext('2d');
   let edits = {};
@@ -156,6 +157,7 @@ export function appearance(host, player, get, on, click) {
   function fill() {
     const colors = themeDefaults(edits.theme || base.theme);
     Object.assign(values, base, colors, edits);
+    for (const name of automatic) if (!Object.hasOwn(edits,name)) values[name] = '@auto';
     for (const [name, f] of Object.entries(fields)) {
       if (f.type === 'range') {
         if (!Number.isFinite(+values[name])) values[name] = base[name];
@@ -181,7 +183,7 @@ export function appearance(host, player, get, on, click) {
   function change(name, value) {
     values[name] = value;
     const reference = { ...base, ...themeDefaults(values.theme) };
-    if (value === reference[name]) delete edits[name];
+    if (automatic.includes(name) ? value === '@auto' : value === reference[name]) delete edits[name];
     else edits[name] = value;
     if (name === 'theme') {
       for (const color of Object.keys(themeDefaults(value))) {

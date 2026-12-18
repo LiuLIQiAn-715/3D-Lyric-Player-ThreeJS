@@ -82,6 +82,9 @@ try {
   await page.waitForFunction(() => !!p.overlay.secondaryPool[0]?.visible);
   const atlas = () => page.evaluate(() => [p.overlay.pool[0],p.overlay.secondaryPool[0]].map(m =>
     m.ctx.getImageData(0,0,800,96).data.reduce((sum,x,i) => sum + x * (i % 37),0)));
+  await select('primaryFont','');
+  await select('secondaryFont','');
+  await page.waitForFunction(() => !p.overlay.pool[0].ctx.font.includes('Lyric') && !p.overlay.secondaryPool[0].ctx.font.includes('Lyric'));
   const before = await atlas();
   await select('primaryFont',a);
   await select('secondaryFont',b);
@@ -131,14 +134,14 @@ try {
   rmSync(font(b));
   rmSync(picture);
   await page.waitForFunction(() => p.ui.get('warning').textContent.includes('第二语言字体加载失败') &&
-    !p.overlay.secondaryFont.includes('Lyric') && p.overlay.secondaryPool[0]?.visible &&
+    p.overlay.secondaryFont.includes('Lyric') && p.overlay.secondaryFont === p.overlay.font && p.overlay.secondaryPool[0]?.visible &&
     !p.ui.host.style.getPropertyValue('--image'));
   await page.click('#reset');
   assert.ok(await page.evaluate(() => p.overlay.camera.isOrthographicCamera));
   assert.deepEqual(await page.evaluate(() => [p.overlay.primaryColor,p.overlay.secondaryColor,
     localStorage.getItem('host'),p.ui.host.style.getPropertyValue('--image')]),['#fff2d7','#b8c8d5','keep','']);
   await page.waitForFunction(name => ![...p.ui.host.shadowRoot.querySelector('[name=font]').options]
-    .some(o => o.value === name) && p.ui.host.shadowRoot.querySelector('[name=image]').length === 1, b);
+    .some(o => o.value === name) && p.ui.host.shadowRoot.querySelector('[name=image]').length === 4, b);
   await server.close();
   console.log('Development: live lists, replacement, removal, glyph pixels, playback, storage and reset passed');
   copyFileSync(second,font(b));

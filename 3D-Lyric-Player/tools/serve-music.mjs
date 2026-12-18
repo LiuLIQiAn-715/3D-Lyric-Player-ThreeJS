@@ -1,4 +1,4 @@
-import { isAppearanceFile, manifest } from './generate-music-manifest.mjs';
+import { supported, manifest } from './generate-music-manifest.mjs';
 import { createReadStream, lstatSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { pipeline } from 'node:stream';
@@ -14,10 +14,12 @@ export function serveMusic(prefix, directory, assets = false) {
     let name;
     try { name = decodeURIComponent(path); } catch { return next(); }
     if (assets) {
-      if (name !== manifest && !isAppearanceFile(name)) return next();
-    } else if (!/^(Audio\/[^./\\:\0][^/\\:\0]*\.(mp3|wav|ogg)|Lyrics\/[^./\\:\0][^/\\:\0]*\.lrc)$/i.test(name)) return next();
+      if (name !== manifest && (!supported(name) || name.startsWith('Music/'))) return next();
+    } else if (!supported('Music/' + name)) return next();
     const file = join(directory(), name);
-    const info = lstatSync(file, { throwIfNoEntry: false });
+    let info;
+    try { info = lstatSync(file, { throwIfNoEntry: false }); }
+    catch { res.writeHead(503, { 'Retry-After':'1' }).end(); return; }
     if (!info?.isFile()) {
       res.writeHead(404).end();
       return;

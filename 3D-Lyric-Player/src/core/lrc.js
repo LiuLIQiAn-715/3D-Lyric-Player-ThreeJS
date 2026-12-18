@@ -1,4 +1,4 @@
-import { defaults } from '../../config.js';
+import { defaults } from './config.js';
 
 export { defaults };
 

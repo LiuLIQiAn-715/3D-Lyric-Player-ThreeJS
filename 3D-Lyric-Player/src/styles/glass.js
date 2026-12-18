@@ -32,7 +32,7 @@ section {
 section::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:var(--image) var(--image-position)/var(--image-fit) no-repeat;
-  opacity:var(--image-opacity);
+  opacity:var(--image-opacity);filter:blur(var(--image-blur));
 }
 header button,.controls button {color:var(--controls)}
 :host([data-theme=outline]) section,:host([data-theme=minimal]) section {
@@ -111,6 +111,11 @@ input[aria-invalid] {border-color:#ed6555}
 option {background-color:var(--menu-bg);color:var(--menu-ink)}
 option:checked,option:hover {background-color:var(--accent);color:var(--on-accent)}
 select:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+#assetsPage,.preview {background:var(--menu-bg);border-radius:9px;padding:8px;overflow-wrap:anywhere}
+.preview {font-size:17px;text-align:center;margin-bottom:.45em}
+#assetsPage p {margin:0 0 6px}
+#assetsPage button,#removeImage {background:var(--tint);width:100%}
+#diagnostics {white-space:pre-wrap;font-size:13px;line-height:1.6}
 #thumbs {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:.4em 0}
 #thumbs button {padding:3px}
 #thumbs img {width:100%;height:56px;object-fit:cover;border-radius:6px}

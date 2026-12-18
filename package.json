@@ -1,6 +1,6 @@
 {
   "name": "3d-lyric-player-threejs",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "exports": "./3D-Lyric-Player/src/index.js",
@@ -12,6 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "index": "node 3D-Lyric-Player/tools/generate-music-manifest.mjs",
+    "release": "node tools/release.mjs",
     "test:hosts": "node tests/hosts.mjs",
     "test": "node --test tests/*.test.js",
     "test:browser": "node tests/browser.mjs"

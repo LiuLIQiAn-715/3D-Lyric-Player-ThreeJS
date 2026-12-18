@@ -1,16 +1,20 @@
 import { serveMusic } from './tools/serve-music.mjs';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { isAppearanceFile, generate, manifest, userData } from './tools/generate-music-manifest.mjs';
+import { monitor, scan, save, generate, manifest, userData } from './tools/generate-music-manifest.mjs';
 
 const prefix = '3D-Lyric-Player/UserData/';
 const slash = path => path.replaceAll('\\', '/');
 
 export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
-  let config, fallback, library, timer;
+  let config, fallback, library, stop;
   const refresh = () => { library = generate(userData, fallback); };
   return {
     name: 'universal-3d-lyric-assets',
+    config() {
+      // Nested projects can also include this directory in Vite's own watcher.
+      return { server: { watch: { ignored: [slash(userData) + '/**'] } } };
+    },
     resolveId(id, importer) {
       if (id === 'three' && importer && slash(importer).startsWith(slash(resolve(userData,'../src')) + '/')) {
         return this.resolve('three', join(config.root, 'index.html'), { skipSelf:true });
@@ -33,8 +37,7 @@ export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
       fallback = fallbackMusic && resolve(config.root, fallbackMusic);
     },
     buildStart() {
-      if (config.command === 'build' || !library) refresh();
-      for (const dir of ['Music', 'Fonts/Source', 'UI/Backgrounds']) this.addWatchFile(join(userData, dir));
+      if (config.command === 'build') refresh();
     },
     configurePreviewServer(server) {
       const data = resolve(config.root, config.build.outDir, prefix);
@@ -42,32 +45,31 @@ export function lyricAssets({ fallbackMusic, pages = [] } = {}) {
       const music = join(data, 'Music');
       server.middlewares.use(serveMusic(config.base + prefix + 'Music/', () => music));
     },
+    closeBundle() { stop?.(); },
     configureServer(server) {
+      stop?.();
       // Only allow runtime modules outside the app root, never the whole workspace.
       server.config.server.fs.allow.push(slash(resolve(userData,'../src')), slash(resolve(userData,'../config.js')));
-      server.middlewares.use(serveMusic(config.base + prefix, () => userData, true));
-      refresh();
-      server.middlewares.use(serveMusic(config.base + prefix + 'Music/', () => library.music));
-      let musicChanged = false;
-      const changed = (event, path) => {
-        const name = slash(relative(userData, path));
-        if (!isAppearanceFile(name) && !/^Music\/(Audio|Lyrics)\/[^/]+\.(mp3|wav|ogg|lrc)$/i.test(name)) return;
-        musicChanged ||= name.startsWith('Music/');
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          try {
-            refresh();
-            server.ws.send(musicChanged ? { type: 'full-reload' } : { type: 'custom', event: 'three-lyrics:resources' });
-            musicChanged = false;
-          } catch (error) { server.config.logger.error(error.message); }
-        }, 180);
-      };
-      server.watcher.add(userData);
-      server.watcher.on('all', changed);
-      server.httpServer?.once('close', () => {
-        clearTimeout(timer);
-        server.watcher.off('all', changed);
+
+      library = scan(userData, fallback);
+      const warn = message => server.config.logger.warn('[3D-Lyric-Player] ' + message);
+      try { save(userData, library); } catch (e) { warn(e.message); }
+      const tick = monitor(userData, fallback, library, next => {
+        library = next;
+        server.ws.send({ type:'custom', event:'three-lyrics:resources' });
+      }, warn);
+      server.middlewares.use((req, res, next) => {
+        if (req.url === config.base + prefix + manifest + '?rescan=1') tick(true);
+        next();
       });
+      server.middlewares.use(serveMusic(config.base + prefix, () => userData, true));
+      tick();
+      const timer = setInterval(tick, 650);
+      timer.unref();
+      stop = () => clearInterval(timer);
+      server.httpServer?.once('close', stop);
+      server.watcher.once('close', stop);
+      server.middlewares.use(serveMusic(config.base + prefix + 'Music/', () => library.music));
     },
     writeBundle(options) {
       const out = resolve(config.root, options.dir || config.build.outDir, prefix);

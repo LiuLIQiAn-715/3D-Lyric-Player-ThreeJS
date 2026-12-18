@@ -18,14 +18,17 @@ export const settings = `
   <nav aria-label="外观设置">
     <button data-page="lyricsPage" aria-pressed="false">歌词</button>
     <button data-page="playerPage" aria-pressed="true">播放器</button>
-    <button data-page="imagesPage" aria-pressed="false">背景资源</button>
+    <button data-page="imagesPage" aria-pressed="false">背景</button>
+    <button data-page="assetsPage" aria-pressed="false">资源</button>
   </nav>
   <div id="fields">
     <div id="lyricsPage" hidden>
       ${select('primaryFont','主歌词字体')}
+      <div class="preview" id="primarySample">星光 · かな · ABC</div>
       ${color('primaryColor','主歌词颜色')}
       ${range('primarySize','主歌词字号',.02,.14,.001)}
       ${select('secondaryFont','第二语言字体')}
+      <div class="preview" id="secondarySample">星光 · かな · ABC</div>
       ${color('secondaryColor','第二语言颜色')}
       ${range('secondarySize','第二语言字号',.02,.14,.001)}
       ${range('gap','双语间距',0,.2,.001)}
@@ -67,9 +70,15 @@ export const settings = `
       <div id="thumbs"></div>
       <div id="pager" hidden><button id="back">上一页</button><span></span><button id="forward">下一页</button></div>
       ${range('imageOpacity','图片不透明度',0,1,.01)}
+      ${range('imageBlur','图片模糊 (px)',0,24)}
       ${select('imageFit','图片填充',{cover:'铺满 cover',contain:'完整 contain'})}
       ${select('imagePosition','图片位置',{center:'居中',left:'左',right:'右',top:'上',bottom:'下'})}
-      <footer><button id="removeImage">移除背景</button><button id="refresh">刷新资源列表</button></footer>
+      <button id="removeImage">移除背景</button>
+    </div>
+    <div id="assetsPage">
+      <p id="counts"></p>
+      <footer><button id="refresh">重新扫描资源</button><button id="diagnose">检查资源</button></footer>
+      <div id="diagnostics" role="status"></div>
     </div>
   </div>
   <small id="warning" role="status"></small>

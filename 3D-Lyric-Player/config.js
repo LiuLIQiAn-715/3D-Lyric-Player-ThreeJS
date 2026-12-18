@@ -37,7 +37,7 @@ export const defaults = Object.freeze({
   preset: 'default',
 
   // 字体文件名，放在 UserData/Fonts/Source/ 下，例如 'my.ttf'。
-  // 默认 ''（空字符串）表示使用系统衬线字体；支持 .ttf、.otf、.woff、.woff2，文件名区分大小写。
+  // 默认空值自动选用首个可用字体，无资源时使用系统衬线体；支持 .ttf、.otf、.woff、.woff2，文件名区分大小写。
   // 改成自制字体后中文、日文等生僻字也能正确显示，文件越大首次加载越慢。
   fontFile: '',
 
@@ -163,7 +163,7 @@ export const defaults = Object.freeze({
 
     // 第二语言设置。字体、颜色、字号都可以和主语言不同。
     secondary: {
-      fontFile: '',        // 第二语言字体文件名，放在 UserData/Fonts/Source/。默认 ''（系统字体回退）。
+      fontFile: '',        // 第二语言字体文件名，放在 UserData/Fonts/Source/。默认空值自动选用。
       color: '#b8c8d5',    // 第二语言颜色。默认 '#b8c8d5' 冷灰蓝，适合深色场景。
       fontSize: .048,      // 第二语言字号比例。默认 .048，约为视口短边的 4.8%。
     },
@@ -252,8 +252,9 @@ export const player = Object.freeze({
   autoFold: .65,
 
   // 面板背景图片文件名（PNG/JPG/JPEG/WebP），放在 UserData/UI/Backgrounds/ 下，或同源 URL。
-  // 默认 ''（无图片）。独立图片层也可叠加在透明主题上。
-  backgroundImage: '',
+  // 默认自动识别单图。独立图片层也可叠加在透明主题上。
+  backgroundImage: '', // 空值自动使用唯一图片，@none 禁用，@random 随机，@track 切歌随机
+  imageBlur: 0, // 仅模糊播放器图片层，0–24 像素
   imageOpacity: 1, // 0–1，独立于玻璃底色
   imageFit: 'cover', // cover 或 contain
   imagePosition: 'center', // center / top / bottom / left / right

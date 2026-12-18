@@ -2,7 +2,7 @@ import { WebGLRenderer } from 'three';
 import { ThreeLyricPlayer } from './index.js';
 
 let instance;
-export function mount(dataUrl = new URL('../UserData/', import.meta.url).href) {
+export function mount(dataUrl = new URL(/* @vite-ignore */ '../UserData/', import.meta.url).href) {
   if (instance) return instance;
   const canvas = document.createElement('canvas');
   canvas.dataset.lyricOverlay = '';

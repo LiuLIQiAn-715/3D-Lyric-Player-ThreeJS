@@ -1,3 +1,4 @@
+import { inspect, diagnose } from './diagnostics.js';
 import { fallback } from '../three/Overlay.js';
 
 const builtins = {
@@ -6,14 +7,14 @@ const builtins = {
 const fileURL = (base, name, version) => new URL(encodeURIComponent(name) +
   (version ? '?v=' + encodeURIComponent(version) : ''), base).href;
 
-export function resourcePicker(player, values, fields, get, click, change) {
+export function resourcePicker(player, values, fields, get, click, change, base, saved) {
   const { host } = get('prefs').getRootNode();
   const { signal } = player.events;
   const cache = new Map();
   const requests = new Map();
   const status = new Map();
   const dirty = () => player.invalidate?.();
-  let fonts = new Map(), pictures = new Map(), page = 0, revision = 0;
+  let fonts = new Map(), pictures = new Map(), page = 0;
   let indexed = false;
   const limit = 6;
 
@@ -23,15 +24,19 @@ export function resourcePicker(player, values, fields, get, click, change) {
     get('warning').textContent = [...status.values()].join(' · ');
   }
 
+  const applied = new Map();
+  let randomImage = '', previousMode;
+  const labels = { font:'界面字体', primaryFont:'主歌词字体', secondaryFont:'第二语言字体', image:'背景' };
+
   function loadFace(url) {
     if (!cache.has(url)) {
-      const face = new FontFace('Lyric' + crypto.getRandomValues(new Uint32Array(1))[0],
-        'url(' + JSON.stringify(url) + ')');
-      const promise = face.load().then(() => {
-        if (!signal.aborted) document.fonts.add(face);
+      const promise = inspect(url, signal, true).then(async ({bytes}) => {
+        const face = new FontFace('Lyric' + crypto.getRandomValues(new Uint32Array(1))[0], bytes);
+        await face.load();
+        if (!signal.aborted && cache.get(url) === promise) document.fonts.add(face);
         return face;
       }).catch(error => {
-        cache.delete(url);
+        if (cache.get(url) === promise) cache.delete(url);
         throw error;
       });
       cache.set(url, promise);
@@ -41,71 +46,121 @@ export function resourcePicker(player, values, fields, get, click, change) {
 
   function imageURL(name) {
     if (!name) return '';
-    if (pictures.has(name) || !name.includes('/')) {
-      return fileURL(player.backgrounds, name, pictures.get(name));
-    }
-    // Keep existing same-origin URL defaults and saved v2 settings working.
+    if (pictures.has(name) || !name.includes('/')) return fileURL(player.backgrounds,name,pictures.get(name));
     const url = new URL(name, player.backgrounds);
     if (url.origin !== location.origin || !/^https?:$/.test(url.protocol) ||
-        !/\.(png|jpe?g|webp)$/i.test(url.pathname)) throw new Error('image');
+        !/\.(png|jpe?g|webp)$/i.test(url.pathname)) throw new Error('需要同源图片');
     return url.href;
   }
 
-  async function apply(slot) {
-    const image = slot === 'image';
-    const ui = slot === 'font';
-    const name = values[slot];
-    const label = image ? '背景' : ui ? '界面字体' : slot === 'primaryFont' ? '主歌词字体' : '第二语言字体';
-    const overlay = player.overlay;
-    const setFont = family => {
-      if (ui) host.style.setProperty('--font', family || 'system-ui');
-      else {
-        overlay[slot === 'primaryFont' ? 'font' : 'secondaryFont'] = family ? family + ', ' + fallback : fallback;
-        dirty();
+  function imageMode() {
+    return values.image === '@auto' ? base.image : values.image;
+  }
+
+  function choosePicture(nextTrack = false) {
+    const mode = imageMode();
+    const names = [...pictures.keys()];
+    const source = saved('image') ? '个人设置' : 'config.js';
+    if (mode === '@random' || mode === '@track') {
+      if (mode !== previousMode || !pictures.has(randomImage) || (nextTrack && mode === '@track')) {
+        const others = names.filter(name => name !== randomImage);
+        randomImage = others[Math.floor(Math.random() * others.length)] || names[0] || '';
       }
+      previousMode = mode;
+      return { name:randomImage, source:mode === '@track' ? '切歌随机' : '随机' };
+    }
+    previousMode = mode;
+    if (!mode || mode === '@none') return { name:'', source };
+    if (mode !== '@auto' && (pictures.has(mode) || !indexed || mode.includes('/'))) return { name:mode, source };
+    return { name:names.length === 1 ? names[0] : '', source:'自动' };
+  }
+
+  function candidates(slot) {
+    const options = new Map();
+    const add = (name,source) => {
+      if (name !== '@auto' && !options.has(name)) options.set(name,source);
     };
-    let url;
-    try {
-      if (image) url = imageURL(name);
-      else if (slot === 'primaryFont' && name === '@custom') url = player.fontUrl;
-      else if (name && (!ui || /\.(ttf|otf|woff2?)$/i.test(name))) url = fileURL(player.fonts, name, fonts.get(name));
-    } catch { url = null; }
-    const id = JSON.stringify([name, url]);
-    if (requests.get(slot)?.id === id) return;
+    const ui = slot === 'font';
+    if (saved(slot)) add(values[slot],'个人设置');
+    if (base[slot]) add(base[slot],'config.js');
+    if (!ui) for (const name of fonts.keys()) add(name,'自动');
+    add(ui ? 'system-ui' : '', '系统后备');
+    return options;
+  }
+
+  function setFont(slot, item) {
+    const family = item.face ? '"' + item.face.family + '"' : '';
+    if (slot === 'font') host.style.setProperty('--font', family || item.name || 'system-ui');
+    else {
+      const stack = family ? family + ', ' + fallback : fallback;
+      const primary = slot === 'primaryFont';
+      player.overlay[primary ? 'font' : 'secondaryFont'] = stack;
+      get(primary ? 'primarySample' : 'secondarySample').style.fontFamily = stack;
+      dirty();
+    }
+    applied.set(slot,item);
+  }
+
+  async function apply(slot, nextTrack = false) {
+    const image = slot === 'image';
+    const options = image ? choosePicture(nextTrack) : candidates(slot);
+    const id = image ? JSON.stringify([options, pictures.get(options.name)]) :
+      JSON.stringify([...options].map(([name,source]) => [name,source,fonts.get(name)]));
+    if (requests.get(slot)?.id === id) return requests.get(slot).promise;
     const request = { id };
     requests.set(slot, request);
     const current = () => !signal.aborted && requests.get(slot) === request;
-    report(slot, '');
-    if (url == null && image) {
-      host.style.removeProperty('--image');
-      return report(slot, '请使用同源背景图片');
-    }
-    if (!url) {
-      if (image) host.style.removeProperty('--image');
-      else setFont(ui ? name : '');
-      return;
-    }
-    report(slot, label + '加载中…');
-    try {
-      if (indexed && (image ? !name.includes('/') && !pictures.has(name)
-        : name !== '@custom' && !fonts.has(name))) throw new Error('Missing file');
+    const label = labels[slot];
+    report(slot,'');
+    request.promise = (async () => {
       if (image) {
-        const img = new Image();
-        img.src = url;
-        await img.decode();
-        if (current()) host.style.setProperty('--image', 'url(' + JSON.stringify(url) + ')');
-      } else {
-        const face = await loadFace(url);
-        if (current()) setFont('"' + face.family + '"');
+        const {name,source} = options;
+        try {
+          const url = imageURL(name);
+          if (url) {
+            report(slot,'背景加载中…');
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+          }
+          if (!current()) return;
+          if (url) host.style.setProperty('--image', 'url(' + JSON.stringify(url) + ')');
+          else host.style.removeProperty('--image');
+          applied.set(slot,{name,source,url});
+          report(slot,'');
+        } catch (error) {
+          if (!current()) return;
+          applied.delete(slot);
+          requests.delete(slot);
+          host.style.removeProperty('--image');
+          console.warn('[3D-Lyric-Player] 图片解码失败 ' + name, error);
+          report(slot,'背景加载失败，请检查文件或网址');
+        }
+        return;
       }
-      if (current()) report(slot, '');
-    } catch {
-      if (!current()) return;
-      requests.delete(slot);
-      if (image) host.style.removeProperty('--image');
-      else setFont('');
-      report(slot, label + '加载失败' + (image ? '，请检查文件' : '，已用系统字体'));
-    }
+      const failed = [];
+      for (const [name,source] of options) {
+        if (!current()) return;
+        try {
+          const custom = name === '@custom' && player.fontUrl;
+          const file = name && (slot !== 'font' || /\.(ttf|otf|woff2?)$/i.test(name));
+          if (file && !custom && indexed && !fonts.has(name)) throw new Error('索引中不存在');
+          const url = custom || (file && fileURL(player.fonts,name,fonts.get(name)));
+          if (url) report(slot,label + '加载中…');
+          const face = url ? await loadFace(url) : null;
+          if (!current()) return;
+          setFont(slot,{name,source,url,face});
+          report(slot,failed.length ? label + '加载失败，已改用 ' + (name || '系统默认') : '');
+          if (values[slot] === '@auto') fields[slot].options[0].text = '自动 · ' + (name || '系统默认');
+          return;
+        } catch (e) {
+          if (!current()) return;
+          if (!failed.length) console.warn('[3D-Lyric-Player] ' + label + ' ' + name + '：' + e.message);
+          failed.push(name);
+        }
+      }
+    })();
+    return request.promise;
   }
 
   function thumbnails() {
@@ -141,7 +196,16 @@ export function resourcePicker(player, values, fields, get, click, change) {
     select.replaceChildren();
     if (slot === 'font') {
       for (const [value, label] of Object.entries(builtins)) select.add(new Option(label, value));
-    } else select.add(new Option(slot === 'image' ? '无背景图片' : '系统默认', ''));
+    } else {
+      const image = slot === 'image';
+      const current = applied.get(slot);
+      select.add(new Option(!image && current ? '自动 · ' + (current.name || '系统默认') : '自动', '@auto'));
+      select.add(new Option(image ? '无背景图片' : '系统默认', ''));
+      if (image) {
+        select.add(new Option('随机一张','@random'));
+        select.add(new Option('切歌时随机','@track'));
+      }
+    }
     if (slot === 'primaryFont' && player.fontUrl) select.add(new Option('自定义字体', '@custom'));
     for (const name of (slot === 'image' ? pictures : fonts).keys()) select.add(new Option(name, name));
     select.value = values[slot];
@@ -169,6 +233,9 @@ export function resourcePicker(player, values, fields, get, click, change) {
       cache.delete(url);
       face.then(f => document.fonts.delete(f), () => {});
     }
+    const songs = player.songs;
+    get('counts').textContent = '歌曲 ' + songs.length + ' · 配对歌词 ' + songs.filter(s=>s.lyrics).length +
+      ' · 字体 ' + fonts.size + ' · 图片 ' + pictures.size;
     thumbnails();
     return Promise.all(['font', 'primaryFont', 'secondaryFont', 'image'].map(slot => {
       populate(slot);
@@ -176,23 +243,33 @@ export function resourcePicker(player, values, fields, get, click, change) {
     }));
   }
 
-  async function refresh() {
-    const id = ++revision;
+  async function refresh(manual = false) {
     try {
-      const data = await player.readManifest();
-      if (signal.aborted || id !== revision) return;
-      report('manifest', '');
-      await resources(data);
-    } catch {
-      if (!signal.aborted && id === revision) report('manifest', '读取资源索引失败');
+      if (manual === true) {
+        requests.clear();
+        report('manifest','正在检查索引…');
+      }
+      await player.reload(manual === true);
+      report('manifest',manual === true ? '已读取资源索引' : '');
+    } catch (e) {
+      if (signal.aborted) return;
+      report('manifest', '读取资源索引失败：' + e.message);
+      console.warn('[3D-Lyric-Player] 索引', e);
     }
   }
-  click('refresh', refresh);
+  function trackChanged() { apply('image',true); }
+  click('refresh', () => refresh(true));
+  click('diagnose', async () => {
+    const output = get('diagnostics');
+    output.textContent = '正在检查…';
+    await refresh(true);
+    if (!signal.aborted) await diagnose(player, applied, fallback, output);
+  });
   if (import.meta.hot) import.meta.hot.on('three-lyrics:resources', refresh);
   function dispose() {
     if (import.meta.hot) import.meta.hot.off('three-lyrics:resources', refresh);
     for (const face of cache.values()) face.then(f => document.fonts.delete(f), () => {});
     cache.clear();
   }
-  return { report, apply, populate, thumbnails, resources, refresh, dispose };
+  return { report, apply, populate, thumbnails, resources, refresh, trackChanged, dispose };
 }

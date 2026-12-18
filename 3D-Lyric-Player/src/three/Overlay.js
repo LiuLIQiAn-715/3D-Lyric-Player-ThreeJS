@@ -1,5 +1,5 @@
 import { MathUtils, OrthographicCamera, PerspectiveCamera, Scene, Vector2 } from 'three';
-import { defaults, presets } from '../../config.js';
+import { defaults, presets } from '../core/config.js';
 import { sampleLyrics } from '../core/lrc.js';
 import { GlyphMesh } from './GlyphMesh.js';
 
